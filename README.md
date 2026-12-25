@@ -1,6 +1,6 @@
 ## miuix-web
 
-A 1:1 React + Tailwind CSS port of [compose-miuix-ui/miuix](https://github.com/compose-miuix-ui/miuix) for Next.js (App Router & Pages Router), Vite, Remix, Astro, and any React 18/19 + Tailwind app.
+A React + Tailwind CSS port of [compose-miuix-ui/miuix](https://github.com/compose-miuix-ui/miuix) for Next.js (App Router & Pages Router), Vite, Remix, Astro, and any React 18/19 + Tailwind app.
 
 > This library is experimental. APIs may change without notice.
 

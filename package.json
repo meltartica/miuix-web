@@ -1,7 +1,7 @@
 {
   "name": "miuix-web",
   "version": "0.1.0",
-  "description": "1:1 React + Tailwind CSS port of compose-miuix-ui/miuix for Next.js, Vite, Remix, and all React frameworks.",
+  "description": "React + Tailwind CSS port of compose-miuix-ui/miuix for Next.js, Vite, Remix, and all React frameworks.",
   "license": "Apache-2.0",
   "type": "module",
   "main": "./dist/index.cjs",
