@@ -192,7 +192,7 @@ export function AboutPage({ onBack, onOpenLicenses, glass = false }: AboutPagePr
           className="flex h-[88px] w-[88px] items-center justify-center rounded-[24px] bg-white shadow-sm"
         >
           <img
-            src="/ic_launcher.png"
+            src={`${import.meta.env.BASE_URL}ic_launcher.png`}
             alt="Miuix"
             className="h-[74px] w-[74px] object-contain"
           />
