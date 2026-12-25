@@ -79,12 +79,12 @@ const FAB_POS_CLASS: Record<FabPosition, string> = {
 };
 
 const TOOLBAR_POS_CLASS: Record<ToolbarPosition, string> = {
-  topStart: "left-3",
-  centerStart: "left-3 top-1/2 -translate-y-1/2",
-  bottomStart: "left-3",
-  topEnd: "right-3",
-  centerEnd: "right-3 top-1/2 -translate-y-1/2",
-  bottomEnd: "right-3",
+  topStart: "left-0",
+  centerStart: "left-0 -translate-y-1/2",
+  bottomStart: "left-0",
+  topEnd: "right-0",
+  centerEnd: "right-0 -translate-y-1/2",
+  bottomEnd: "right-0",
   topCenter: "left-1/2 -translate-x-1/2",
   bottomCenter: "left-1/2 -translate-x-1/2",
 };
@@ -472,12 +472,15 @@ export function Scaffold({
     return () => target.removeEventListener("scroll", onScroll);
   }, [enableScrollEndHaptic, scrollMode]);
 
-  const mainStyle: React.CSSProperties = {
-    paddingTop: !topBar ? contentWindowInsets?.top : undefined,
-    paddingBottom: bottomBar ? bottomBarHeight : (contentWindowInsets?.bottom ?? 12),
-    paddingLeft: contentWindowInsets?.left,
-    paddingRight: contentWindowInsets?.right,
-  };
+  const mainStyle: React.CSSProperties | undefined =
+    typeof content === "function"
+      ? undefined
+      : {
+          paddingTop: !topBar ? contentWindowInsets?.top : undefined,
+          paddingBottom: bottomBar ? bottomBarHeight : (contentWindowInsets?.bottom ?? 12),
+          paddingLeft: contentWindowInsets?.left,
+          paddingRight: contentWindowInsets?.right,
+        };
 
   const fabBottom =
     (floatingActionButtonPosition === FabPosition.EndOverlay || !bottomBar
@@ -492,11 +495,16 @@ export function Scaffold({
     floatingToolbarPosition === ToolbarPosition.BottomStart ||
     floatingToolbarPosition === ToolbarPosition.BottomCenter ||
     floatingToolbarPosition === ToolbarPosition.BottomEnd;
-  const toolbarStyle: React.CSSProperties | undefined = isToolbarTop
-    ? { top: (topBar ? topBarHeight : (contentWindowInsets?.top ?? 0)) + FLOATING_TOOLBAR_SPACING }
+  const toolbarTopInset = topBar ? topBarHeight : (contentWindowInsets?.top ?? 0);
+  const toolbarBottomInset = bottomBar ? bottomBarHeight : (contentWindowInsets?.bottom ?? 0);
+  const toolbarCenterBottomInset = contentWindowInsets?.bottom ?? 0;
+  const toolbarStyle: React.CSSProperties = isToolbarTop
+    ? { top: toolbarTopInset - FLOATING_TOOLBAR_SPACING }
     : isToolbarBottom
-      ? { bottom: (bottomBar ? bottomBarHeight : (contentWindowInsets?.bottom ?? 0)) + FLOATING_TOOLBAR_SPACING }
-      : undefined;
+      ? { bottom: toolbarBottomInset + FLOATING_TOOLBAR_SPACING }
+      : {
+          top: `calc(${toolbarTopInset}px + (100dvh - ${toolbarTopInset + toolbarCenterBottomInset}px) / 2 - ${FLOATING_TOOLBAR_SPACING}px)`,
+        };
 
   const resolvedContentPadding: Required<WindowInsets> = {
     top: topBar ? topBarHeight : (contentWindowInsets?.top ?? 0),
@@ -543,7 +551,7 @@ export function Scaffold({
       {floatingToolbar ? (
         <div
           style={toolbarStyle}
-          className={cn("fixed z-35", TOOLBAR_POS_CLASS[floatingToolbarPosition])}
+          className={cn("pointer-events-none fixed z-35", TOOLBAR_POS_CLASS[floatingToolbarPosition])}
         >
           {floatingToolbar}
         </div>

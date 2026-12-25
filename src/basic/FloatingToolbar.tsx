@@ -1,4 +1,5 @@
 import { type CSSProperties, type ReactNode } from "react";
+import { SquircleSurface } from "../squircle/SquircleSurface";
 import { cn } from "../utils/cn";
 
 export const FloatingToolbarDefaults = {
@@ -31,26 +32,30 @@ export function FloatingToolbar({
   style,
 }: FloatingToolbarProps) {
   return (
-    <div style={{ padding: outSidePadding }}>
-      <div
+    <div
+      style={{
+        padding: outSidePadding,
+        filter:
+          shadowElevation > 0
+            ? `drop-shadow(0 0 ${shadowElevation * 2.5}px rgba(0, 0, 0, 0.1))`
+            : undefined,
+      }}
+      className="pointer-events-none"
+    >
+      <SquircleSurface
+        color={color}
+        cornerRadius={cornerRadius}
+        borderColor={showDivider ? "var(--miuix-divider-line)" : undefined}
+        borderWidth={showDivider ? 0.75 : 0}
         className={cn(
-          "inline-flex items-center",
-          orientation === "vertical" ? "flex-col gap-1" : "flex-row gap-1",
+          "pointer-events-auto inline-flex items-center gap-2 p-2",
+          orientation === "vertical" ? "flex-col" : "flex-row",
           className,
         )}
-        style={{
-          backgroundColor: color,
-          borderRadius: cornerRadius,
-          border: showDivider ? "0.75px solid var(--miuix-divider-line)" : undefined,
-          boxShadow:
-            shadowElevation > 0
-              ? `0 ${shadowElevation}px ${shadowElevation * 2.5}px rgba(0, 0, 0, 0.1)`
-              : undefined,
-          ...style,
-        }}
+        style={style}
       >
         {children}
-      </div>
+      </SquircleSurface>
     </div>
   );
 }

@@ -125,24 +125,34 @@ export function NavigationBarItem({
     >
       <div
         style={{
-          color: baseColor,
-          opacity: contentOpacity,
           paddingTop: isIconOnly ? 0 : NavigationBarDefaults.IconTopPadding,
         }}
-        className="flex flex-col items-center transition-opacity duration-150"
+        className="flex flex-col items-center"
       >
         <BadgedBox badge={badge}>
           <span
             style={{
               width: NavigationBarDefaults.IconSize,
               height: NavigationBarDefaults.IconSize,
+              color: baseColor,
+              opacity: contentOpacity,
             }}
-            className="flex items-center justify-center"
+            className="flex items-center justify-center transition-opacity duration-150"
           >
             {icon}
           </span>
         </BadgedBox>
-        {showText ? <span className="text-center">{label}</span> : null}
+        {showText ? (
+          <span
+            style={{
+              color: baseColor,
+              opacity: contentOpacity,
+            }}
+            className="text-center transition-opacity duration-150"
+          >
+            {label}
+          </span>
+        ) : null}
       </div>
     </button>
   );
@@ -267,19 +277,19 @@ export function FloatingNavigationBarItem({
     >
       <div
         style={{
-          color: baseColor,
-          opacity: contentOpacity,
           padding: FloatingNavigationBarDefaults.IconPadding,
         }}
-        className="flex items-center justify-center transition-opacity duration-150"
+        className="flex items-center justify-center"
       >
         <BadgedBox badge={badge}>
           <span
             style={{
               width: FloatingNavigationBarDefaults.IconSize,
               height: FloatingNavigationBarDefaults.IconSize,
+              color: baseColor,
+              opacity: contentOpacity,
             }}
-            className="flex items-center justify-center"
+            className="flex items-center justify-center transition-opacity duration-150"
           >
             {icon}
           </span>
@@ -332,7 +342,7 @@ export function FloatingNavigationBar({
         style={{
           paddingLeft: align === "start" ? horizontalOutSidePadding : 0,
           paddingRight: align === "end" ? horizontalOutSidePadding : 0,
-          bottom: defaultWindowInsetsPadding ? 21 : 0,
+          bottom: defaultWindowInsetsPadding ? 14 : 0,
         }}
         className={cn(
           "pointer-events-none fixed inset-x-0 z-30 flex",

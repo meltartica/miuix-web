@@ -44,6 +44,10 @@ export const MiuixSpringPresets = {
   PressDown: { damping: 0.99, response: 0.15 } satisfies FolmeSpringConfig,
   /** Glass press up: folmeSpring(0.99f, 0.3f) */
   PressUp: { damping: 0.99, response: 0.3 } satisfies FolmeSpringConfig,
+  /** BottomSheet slide enter/exit: folmeSpring(0.9f, 0.38f, 0.00005f) */
+  SheetSlide: { damping: 0.9, response: 0.38, precision: 0.00005 } satisfies FolmeSpringConfig,
+  /** Glass BottomSheet drag settle: folmeSpring(0.85f, 0.35f) */
+  GlassSheetSettle: { damping: 0.85, response: 0.35 } satisfies FolmeSpringConfig,
   /** Default smooth UI spring */
   Default: { damping: 0.85, response: 0.32 } satisfies FolmeSpringConfig,
 } as const;
