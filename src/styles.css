@@ -1,0 +1,349 @@
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+@source ".";
+
+@font-face {
+  font-family: "MiSans Latin";
+  src: url("./fonts/misans_latin.woff2") format("woff2");
+  font-weight: 300;
+  font-style: normal;
+  font-display: swap;
+  font-variation-settings: "wght" 250;
+}
+
+@font-face {
+  font-family: "MiSans Latin";
+  src: url("./fonts/misans_latin.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+  font-variation-settings: "wght" 330;
+}
+
+@font-face {
+  font-family: "MiSans Latin";
+  src: url("./fonts/misans_latin.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+  font-variation-settings: "wght" 430;
+}
+
+@font-face {
+  font-family: "MiSans Latin";
+  src: url("./fonts/misans_latin.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+  font-variation-settings: "wght" 570;
+}
+
+@font-face {
+  font-family: "MiSans Latin";
+  src: url("./fonts/misans_latin.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+  font-variation-settings: "wght" 660;
+}
+
+:root {
+  --miuix-primary: #3482ff;
+  --miuix-on-primary: #ffffff;
+  --miuix-primary-variant: #3482ff;
+  --miuix-on-primary-variant: #aecdff;
+  --miuix-primary-container: #5d9bff;
+  --miuix-on-primary-container: #ffffff;
+  --miuix-disabled-primary: #c2d9ff;
+  --miuix-disabled-on-primary: #f3f8ff;
+  --miuix-disabled-primary-button: #c2d9ff;
+  --miuix-disabled-on-primary-button: #ffffff;
+  --miuix-disabled-primary-slider: #b8cff5;
+
+  --miuix-secondary: #e6e6e6;
+  --miuix-on-secondary: #ffffff;
+  --miuix-secondary-variant: #f0f0f0;
+  --miuix-on-secondary-variant: #303030;
+  --miuix-disabled-secondary: #f0f0f0;
+  --miuix-disabled-on-secondary: #fcfcfc;
+  --miuix-disabled-secondary-variant: #f2f2f2;
+  --miuix-disabled-on-secondary-variant: #b2b2b2;
+  --miuix-secondary-container: #f0f0f0;
+  --miuix-on-secondary-container: #a9a9a9;
+  --miuix-secondary-container-variant: #f0f0f0;
+  --miuix-on-secondary-container-variant: #a8a8a8;
+  --miuix-tertiary-container: #eaf2ff;
+  --miuix-on-tertiary-container: #3482ff;
+  --miuix-tertiary-container-variant: #eaf2ff;
+
+  --miuix-error: #e94634;
+  --miuix-on-error: #ffffff;
+  --miuix-error-container: #fdf6f4;
+  --miuix-on-error-container: #410002;
+
+  --miuix-background: #ffffff;
+  --miuix-on-background: #000000;
+  --miuix-on-background-variant: #8c93b0;
+
+  --miuix-surface: #f7f7f7;
+  --miuix-on-surface: #000000;
+  --miuix-surface-variant: #ffffff;
+  --miuix-on-surface-secondary: rgba(0, 0, 0, 0.8);
+  --miuix-on-surface-variant-summary: rgba(0, 0, 0, 0.6);
+  --miuix-on-surface-variant-actions: rgba(0, 0, 0, 0.4);
+  --miuix-disabled-on-surface: #b2b2b2;
+
+  --miuix-surface-container: #ffffff;
+  --miuix-on-surface-container: #000000;
+  --miuix-on-surface-container-variant: #959595;
+  --miuix-surface-container-high: #f0f0f0;
+  --miuix-on-surface-container-high: #a2a2a2;
+  --miuix-surface-container-highest: #e8e8e8;
+  --miuix-on-surface-container-highest: #000000;
+
+  --miuix-outline: #d9d9d9;
+  --miuix-divider-line: #e0e0e0;
+  --miuix-window-dimming: rgba(0, 0, 0, 0.3);
+  --miuix-slider-key-point: rgba(163, 179, 205, 0.3);
+  --miuix-slider-key-point-fg: #6eb5ff;
+  --miuix-slider-bg: rgba(0, 0, 0, 0.06);
+
+  --miuix-glass-bg: rgba(255, 255, 255, 0.78);
+  --miuix-glass-thin-bg: rgba(255, 255, 255, 0.74);
+  --miuix-glass-border: rgba(255, 255, 255, 0.72);
+  --miuix-glass-shadow: 0 8px 28px rgba(0, 0, 0, 0.08);
+  color-scheme: light;
+}
+
+.dark,
+[data-miuix-theme="dark"] {
+  --miuix-primary: #277af7;
+  --miuix-on-primary: #ffffff;
+  --miuix-primary-variant: #0073dd;
+  --miuix-on-primary-variant: #99c7f1;
+  --miuix-primary-container: #338fe4;
+  --miuix-on-primary-container: #ffffff;
+  --miuix-disabled-primary: #253e64;
+  --miuix-disabled-on-primary: #677993;
+  --miuix-disabled-primary-button: #253e64;
+  --miuix-disabled-on-primary-button: #677893;
+  --miuix-disabled-primary-slider: #44587c;
+
+  --miuix-secondary: #505050;
+  --miuix-on-secondary: #ffffff;
+  --miuix-secondary-variant: #434343;
+  --miuix-on-secondary-variant: #d9d9d9;
+  --miuix-disabled-secondary: #3f3f3f;
+  --miuix-disabled-on-secondary: #797979;
+  --miuix-disabled-secondary-variant: #404040;
+  --miuix-disabled-on-secondary-variant: #707170;
+  --miuix-secondary-container: #434343;
+  --miuix-on-secondary-container: #7c7c7c;
+  --miuix-secondary-container-variant: #4f4f4f;
+  --miuix-on-secondary-container-variant: #959595;
+  --miuix-tertiary-container: #2b3b54;
+  --miuix-on-tertiary-container: #4788ff;
+  --miuix-tertiary-container-variant: #505050;
+
+  --miuix-error: #f12522;
+  --miuix-on-error: #ffffff;
+  --miuix-error-container: #2e0603;
+  --miuix-on-error-container: #ffdad6;
+
+  --miuix-background: #242424;
+  --miuix-on-background: rgba(255, 255, 255, 0.9);
+  --miuix-on-background-variant: #787e96;
+
+  --miuix-surface: #000000;
+  --miuix-on-surface: #f2f2f2;
+  --miuix-surface-variant: #242424;
+  --miuix-on-surface-secondary: rgba(255, 255, 255, 0.8);
+  --miuix-on-surface-variant-summary: rgba(255, 255, 255, 0.5);
+  --miuix-on-surface-variant-actions: rgba(255, 255, 255, 0.4);
+  --miuix-disabled-on-surface: #666666;
+
+  --miuix-surface-container: #242424;
+  --miuix-on-surface-container: rgba(255, 255, 255, 0.9);
+  --miuix-on-surface-container-variant: #737373;
+  --miuix-surface-container-high: #292929;
+  --miuix-on-surface-container-high: #666666;
+  --miuix-surface-container-highest: #2d2d2d;
+  --miuix-on-surface-container-highest: #e9e9e9;
+
+  --miuix-outline: #404040;
+  --miuix-divider-line: #393939;
+  --miuix-window-dimming: rgba(0, 0, 0, 0.6);
+  --miuix-slider-key-point: rgba(122, 138, 166, 0.3);
+  --miuix-slider-key-point-fg: #5daaff;
+  --miuix-slider-bg: rgba(255, 255, 255, 0.15);
+
+  --miuix-glass-bg: rgba(18, 18, 20, 0.78);
+  --miuix-glass-thin-bg: rgba(28, 28, 30, 0.74);
+  --miuix-glass-border: rgba(255, 255, 255, 0.1);
+  --miuix-glass-shadow: 0 10px 34px rgba(0, 0, 0, 0.55);
+  color-scheme: dark;
+}
+
+.miuix-root {
+  background-color: var(--miuix-surface);
+  color: var(--miuix-on-surface);
+  font-family:
+    "MiSans Latin", "MiSans", "PingFang SC", "HarmonyOS Sans SC", "Inter", ui-sans-serif, system-ui,
+    -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-synthesis: none;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+html:has(.miuix-root),
+html:has(.miuix-root) body,
+[data-miuix-scroll-container="true"] {
+  scrollbar-width: none;
+  overscroll-behavior-y: none;
+}
+
+html:has(.miuix-root)::-webkit-scrollbar,
+[data-miuix-scroll-container="true"]::-webkit-scrollbar {
+  display: none;
+}
+
+.miuix-sink {
+  transition:
+    transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.16s ease,
+    opacity 0.16s ease;
+}
+
+.miuix-sink:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+.miuix-switch-thumb {
+  transition:
+    transform 0.34s cubic-bezier(0.34, 1.4, 0.64, 1),
+    background-color 0.18s ease;
+}
+
+.miuix-glass {
+  background-color: var(--miuix-glass-bg);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  backdrop-filter: blur(28px) saturate(180%);
+  box-shadow: inset 0 0 0 1px var(--miuix-glass-border), var(--miuix-glass-shadow);
+}
+
+@keyframes miuix-indeterminate {
+  0% {
+    transform: translateX(-100%) scaleX(0.45);
+  }
+  50% {
+    transform: translateX(35%) scaleX(0.75);
+  }
+  100% {
+    transform: translateX(130%) scaleX(0.45);
+  }
+}
+
+.miuix-indeterminate-bar {
+  animation: miuix-indeterminate 1.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@keyframes miuix-page-miuix {
+  from {
+    opacity: 0.92;
+    transform: translate3d(28%, 0, 0) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes miuix-page-aosp {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 24px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes miuix-page-expansion {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.miuix-transition-miuix {
+  animation: miuix-page-miuix 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.miuix-transition-aosp {
+  animation: miuix-page-aosp 0.26s cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+.miuix-transition-expansion {
+  animation: miuix-page-expansion 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.miuix-bar-blur {
+  background-color: color-mix(in srgb, var(--miuix-surface) 80%, transparent);
+  -webkit-backdrop-filter: blur(25px) saturate(180%);
+  backdrop-filter: blur(25px) saturate(180%);
+}
+
+.miuix-no-blur .miuix-bar-blur {
+  background-color: var(--miuix-surface);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.miuix-no-blur .miuix-glass,
+.miuix-no-blur [data-miuix-glass-blur="true"] {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+/* Upstream fallback fills when blur/backdrop is disabled (miuix-glass) */
+.miuix-no-blur .miuix-glass {
+  background-color: var(--miuix-surface-container) !important;
+}
+
+.miuix-no-blur [data-miuix-glass-button="true"] {
+  background-color: var(--miuix-surface-container-high) !important;
+}
+
+.miuix-no-blur [data-miuix-glass-fab="true"] {
+  background-color: var(--miuix-primary) !important;
+  color: var(--miuix-on-primary) !important;
+}
+
+.miuix-no-blur [data-miuix-glass-dialog="true"] {
+  background-color: var(--miuix-background) !important;
+}
+
+/* Upstream TopAppBarFixedFadeBrush: solid 90% above fadeStart (height - 46px), then quintic fade across 46px */
+.miuix-no-blur [data-miuix-glass-scrim="true"] {
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--miuix-surface) 90%, transparent) 0%,
+    color-mix(in srgb, var(--miuix-surface) 90%, transparent) max(0px, calc(100% - 46px)),
+    color-mix(in srgb, var(--miuix-surface) 81%, transparent) max(0px, calc(100% - 34.5px)),
+    color-mix(in srgb, var(--miuix-surface) 45%, transparent) max(0px, calc(100% - 23px)),
+    color-mix(in srgb, var(--miuix-surface) 9%, transparent) max(0px, calc(100% - 11.5px)),
+    transparent 100%
+  ) !important;
+}
+
+.miuix-no-blur *,
+.miuix-no-blur *::before,
+.miuix-no-blur *::after {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
