@@ -1,124 +1,101 @@
-## Miuix
+## miuix-web
 
-A UI library for Compose Multiplatform.
+A 1:1 React + Tailwind CSS port of [compose-miuix-ui/miuix](https://github.com/compose-miuix-ui/miuix) for Next.js (App Router & Pages Router), Vite, Remix, Astro, and any React 18/19 + Tailwind app.
 
 > This library is experimental. APIs may change without notice.
 
-[![Kotlin](https://img.shields.io/badge/kotlin-2.5.0-7F52FF)](https://kotlinlang.org/)
-[![Compose Multiplatform](https://img.shields.io/badge/compose-1.13.0-4285F4)](https://kotlinlang.org/compose-multiplatform/)
-[![Maven Central](https://img.shields.io/maven-central/v/top.yukonga.miuix.kmp/miuix-ui)](https://search.maven.org/search?q=g:top.yukonga.miuix.kmp)
-[![License](https://img.shields.io/github/license/compose-miuix-ui/miuix)](LICENSE)
+[![React](https://img.shields.io/badge/react-18%20%7C%2019-61DAFB?logo=react&logoColor=black)](https://react.dev/)
+[![TypeScript](https://img.shields.io/badge/typescript-5.8-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![Tailwind CSS](https://img.shields.io/badge/tailwindcss-4.1-06B6D4?logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
-### Supported Platforms
+### Supported Frameworks & Targets
 
-![Android](https://img.shields.io/badge/Android-3DDC84?logo=android&logoColor=white)
-![iOS](https://img.shields.io/badge/iOS-000000?logo=apple&logoColor=white)
-![macOS](https://img.shields.io/badge/macOS-000000?logo=apple&logoColor=white)
-![Desktop](https://img.shields.io/badge/Desktop-007396?logo=openjdk&logoColor=white)
+![Next.js](https://img.shields.io/badge/Next.js-000000?logo=nextdotjs&logoColor=white)
+![Vite](https://img.shields.io/badge/Vite-646CFF?logo=vite&logoColor=white)
+![Remix](https://img.shields.io/badge/Remix-000000?logo=remix&logoColor=white)
+![Astro](https://img.shields.io/badge/Astro-BC52EE?logo=astro&logoColor=white)
 ![Web](https://img.shields.io/badge/Web-4285F4?logo=googlechrome&logoColor=white)
+
+- **Next.js (App Router / Pages Router)** — zero Next-specific imports, `"use client"` banner included.
+- **Vite + React / vinext / Remix / Astro** — standard ESM + CJS + TypeScript declarations.
+- **Zero runtime dependencies** — only `react` and `react-dom` peer dependencies.
 
 ### Demos
 
-[![Web](https://img.shields.io/badge/Demo-Web-4285F4?logo=googlechrome&logoColor=white)](https://compose-miuix-ui.github.io/miuix-wasmJs/)
-[![Other](https://img.shields.io/badge/Demo-Other-2088FF?logo=githubactions&logoColor=white)](https://github.com/compose-miuix-ui/miuix/actions/workflows/example.yml)
+Run the interactive example app locally from `demo/`:
+
+```bash
+npm run demo:dev
+```
 
 ### Modules
 
-| Module              | Description                                                |
-| ------------------- | ---------------------------------------------------------- |
-| `miuix-ui`          | Core UI component library                                  |
-| `miuix-preference`  | Preference components library, depends on `miuix-ui`       |
-| `miuix-icons-symbol` | Built-in variable symbol icon library, can be used independently |
-| `miuix-material`    | Render primitives and material definitions                 |
-| `miuix-blur`        | Blur effect library, can be used independently             |
-| `miuix-squircle`    | Squircle shapes library, can be used independently         |
-| `miuix-glass`       | Glass surfaces and components library                      |
-| `miuix-nav`         | Navigation library, can be used independently              |
-| `miuix-window`      | Desktop window & caption bar styling library (Desktop JVM) |
+All modules are exported from `miuix-web` and mirror the upstream `miuix` package structure:
+
+| Module        | Source                                            | Description                                                          |
+| ------------- | ------------------------------------------------- | -------------------------------------------------------------------- |
+| `ui`          | `src/basic`, `src/theme`, `src/anim`, `src/utils` | Core UI component library, theme system, color schemes, and animations |
+| `preference`  | `src/preference`                                  | Preference components (`ArrowPreference`, `SwitchPreference`, etc.)  |
+| `icons`       | `src/icons`                                       | Built-in `MiuixIcons` and `MiuixIcons.Heavy` icon sets               |
+| `material`    | `src/material`                                    | Render primitives and glass material definitions                     |
+| `blur`        | `src/blur`                                        | Backdrop blur effect primitives (`Backdrop`, `BlurDefaults`)         |
+| `squircle`    | `src/squircle`                                    | Squircle (smooth rounded corner) shapes (`SquircleSurface`)          |
+| `glass`       | `src/glass`                                       | Glass surfaces and components (`GlassSurface`, `GlassTopAppBar`, etc.) |
+| `nav`         | `src/nav`                                         | Navigation controller and adaptive layout primitives                 |
+| `window`      | `src/window`                                      | Window & caption bar styling primitives                              |
 
 ### Getting Started
 
-```diff
-kotlin {
-    sourceSets {
-        commonMain.dependencies {
-+           implementation("top.yukonga.miuix.kmp:miuix-ui:<version>")
-            // Optional: Add miuix-preference for preference components
-            implementation("top.yukonga.miuix.kmp:miuix-preference:<version>")
-            // Optional: Add miuix-icons-symbol for the variable Symbol icon set
-            implementation("top.yukonga.miuix.kmp:miuix-icons-symbol:<version>")
-            // Optional: Add miuix-blur for blur effects
-            implementation("top.yukonga.miuix.kmp:miuix-blur:<version>")
-            // Optional: Add miuix-squircle for squircle (smooth rounded corner) shapes
-            implementation("top.yukonga.miuix.kmp:miuix-squircle:<version>")
-            // Optional: Add miuix-glass for the glass surfaces and components
-            implementation("top.yukonga.miuix.kmp:miuix-glass:<version>")
-            // Optional: Add miuix-nav for navigation
-            implementation("top.yukonga.miuix.kmp:miuix-nav:<version>")
-            // Other dependencies...
-        }
-        // Optional: Add miuix-window for desktop window and caption bar styling (Desktop JVM)
-        desktopMain.dependencies {
-            implementation("top.yukonga.miuix.kmp:miuix-window:<version>")
-        }
-        // Other sourceSets...
-    }
-    // Other configurations...
-}
+```bash
+npm install miuix-web
+```
+
+Import the Miuix tokens and base styles once at your app root:
+
+```tsx
+import "miuix-web/styles.css";
+import { MiuixTheme, Card, SmallTitle, SwitchPreference } from "miuix-web";
 ```
 
 ### Usage
 
-- Provide a color scheme via `MiuixTheme(colors = ...)`, e.g., `lightColorScheme()` or `darkColorScheme()`.
+- Provide a color scheme via `<MiuixTheme colors={...}>`, e.g., `lightColorScheme()` or `darkColorScheme()`.
 
-```kotlin
-@Composable
-fun AppTheme(
-    content: @Composable () -> Unit
-) {
-    val colors = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()
-    return MiuixTheme(
-        colors = colors,
-        content = content
-    )
+```tsx
+import type { ReactNode } from "react";
+import { MiuixTheme, darkColorScheme, lightColorScheme } from "miuix-web";
+
+export function AppTheme({
+  dark = false,
+  children,
+}: {
+  dark?: boolean;
+  children: ReactNode;
+}) {
+  const colors = dark ? darkColorScheme() : lightColorScheme();
+  return <MiuixTheme colors={colors}>{children}</MiuixTheme>;
 }
 ```
 
-- Use `ThemeController` to manage modes and enable Monet dynamic colors. Pass `keyColor` to set a custom seed color.
+- Use `rememberThemeController` to manage modes and enable Monet dynamic colors. Pass `keyColor` to set a custom seed color.
 
-```kotlin
-@Composable
-fun AppTheme(
-    content: @Composable () -> Unit
-) {
-    val controller = remember {
-        ThemeController(
-            ColorSchemeMode.MonetSystem,
-            keyColor = Color(0xFF3482FF)
-        )
-    }
-    return MiuixTheme(
-        controller = controller,
-        content = content
-    )
+```tsx
+import type { ReactNode } from "react";
+import {
+  ColorSchemeMode,
+  MiuixTheme,
+  rememberThemeController,
+} from "miuix-web";
+
+export function AppTheme({ children }: { children: ReactNode }) {
+  const controller = rememberThemeController(ColorSchemeMode.MonetSystem, {
+    keyColor: "#3482FF",
+  });
+  return <MiuixTheme controller={controller}>{children}</MiuixTheme>;
 }
 ```
 
-### Screenshots
+### Documentation
 
-<p>
-  <a href="assets/light/001.webp"><img src="assets/light/001.webp" width="14.2%" alt="Home (Light)"/></a><!--
---><a href="assets/light/002.webp"><img src="assets/light/002.webp" width="14.2%" alt="Icons (Light)"/></a><!--
---><a href="assets/light/003.webp"><img src="assets/light/003.webp" width="14.2%" alt="Colors (Light)"/></a><!--
---><a href="assets/light/004.webp"><img src="assets/light/004.webp" width="14.2%" alt="Text Styles (Light)"/></a><!--
---><a href="assets/light/005.webp"><img src="assets/light/005.webp" width="14.2%" alt="Settings (Light)"/></a><!--
---><a href="assets/light/006.webp"><img src="assets/light/006.webp" width="14.2%" alt="Theme Settings (Light)"/></a><!--
---><a href="assets/light/007.webp"><img src="assets/light/007.webp" width="14.2%" alt="About (Light)"/></a><br><!--
---><a href="assets/dark/001.webp"><img src="assets/dark/001.webp" width="14.2%" alt="Home (Dark)"/></a><!--
---><a href="assets/dark/002.webp"><img src="assets/dark/002.webp" width="14.2%" alt="Icons (Dark)"/></a><!--
---><a href="assets/dark/003.webp"><img src="assets/dark/003.webp" width="14.2%" alt="Colors (Dark)"/></a><!--
---><a href="assets/dark/004.webp"><img src="assets/dark/004.webp" width="14.2%" alt="Text Styles (Dark)"/></a><!--
---><a href="assets/dark/005.webp"><img src="assets/dark/005.webp" width="14.2%" alt="Settings (Dark)"/></a><!--
---><a href="assets/dark/006.webp"><img src="assets/dark/006.webp" width="14.2%" alt="Theme Settings (Dark)"/></a><!--
---><a href="assets/dark/007.webp"><img src="assets/dark/007.webp" width="14.2%" alt="About (Dark)"/></a>
-</p>
+Ported component and guide documentation lives under [`docs/port/`](docs/port/).
