@@ -4,6 +4,7 @@ A React + Tailwind CSS port of [compose-miuix-ui/miuix](https://github.com/compo
 
 > This library is experimental. APIs may change without notice.
 
+[![Live Demo](https://img.shields.io/badge/demo-live-3482FF?logo=githubpages&logoColor=white)](https://meltartica.github.io/miuix-web/)
 [![React](https://img.shields.io/badge/react-18%20%7C%2019-61DAFB?logo=react&logoColor=black)](https://react.dev/)
 [![TypeScript](https://img.shields.io/badge/typescript-5.8-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Tailwind CSS](https://img.shields.io/badge/tailwindcss-4.1-06B6D4?logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
@@ -22,6 +23,9 @@ A React + Tailwind CSS port of [compose-miuix-ui/miuix](https://github.com/compo
 - **Zero runtime dependencies** — only `react` and `react-dom` peer dependencies.
 
 ### Demos
+
+> [!TIP]
+> **Live Demo:** [https://meltartica.github.io/miuix-web/](https://meltartica.github.io/miuix-web/)
 
 Run the interactive example app locally from `demo/`:
 
