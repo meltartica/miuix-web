@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useLayoutEffect, useRef } from "react";
 
 export interface HorizontalPagerProps {
   pageIndex: number;
@@ -56,9 +56,17 @@ export function HorizontalPager({
     onPageChange,
   };
 
-  useEffect(() => {
+  const firstMountRef = useRef(true);
+
+  useLayoutEffect(() => {
     const track = trackRef.current;
     if (!track) return;
+    if (firstMountRef.current) {
+      firstMountRef.current = false;
+      track.style.transition = "none";
+      track.style.transform = `translate3d(-${pageIndex * 100}%, 0, 0)`;
+      return;
+    }
     track.style.transition = "transform 320ms cubic-bezier(0.22, 1, 0.36, 1)";
     track.style.transform = `translate3d(-${pageIndex * 100}%, 0, 0)`;
   }, [pageIndex]);

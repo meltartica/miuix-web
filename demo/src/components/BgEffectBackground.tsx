@@ -543,11 +543,13 @@ export function BgEffectBackground({
 
   return (
     <div className={className ?? "relative min-h-dvh w-full bg-[var(--miuix-surface)]"}>
-      <canvas
-        ref={canvasRef}
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-0 h-full w-full"
-      />
+      <div className="pointer-events-none sticky top-0 z-0 h-0 w-full overflow-visible">
+        <canvas
+          ref={canvasRef}
+          aria-hidden="true"
+          className="pointer-events-none h-dvh w-full"
+        />
+      </div>
       <div className="relative z-10">{children}</div>
     </div>
   );

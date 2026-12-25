@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { AboutPage } from "./pages/AboutPage";
 import { ColorPage } from "./pages/ColorPage";
+import { FPSMonitor } from "./components/FPSMonitor";
 import { HorizontalPager } from "./components/HorizontalPager";
 import { HomePage } from "./pages/HomePage";
 import { IconPage } from "./pages/IconPage";
@@ -20,6 +21,8 @@ import {
   FloatingToolbar,
   GlassDialog,
   GlassDropdownPreference,
+  GlassIconDropdownMenu,
+  type GlassDropdownItem,
   GlassFloatingActionButton,
   GlassFloatingToolbar,
   GlassIconButton,
@@ -32,8 +35,10 @@ import {
   MiuixTheme,
   monetColorScheme,
   type MiuixColors,
+  NavDisplay,
   NavigationBar,
   type NavigationBarDisplayMode,
+  NavTransitions,
   OverlayDropdownMenu,
   OverlayDropdownPreference,
   OverlayIconCascadingDropdownMenu,
@@ -56,6 +61,7 @@ import {
   ToolbarPosition,
   TopAppBar,
   useMiuixTheme,
+  useNavController,
 } from "miuix-web";
 
 const NAV_MODES: NavigationBarDisplayMode[] = [
@@ -247,32 +253,6 @@ function ThemeModePreviewCard({
   );
 }
 
-function FpsOverlay() {
-  const [fps, setFps] = useState(60);
-  useEffect(() => {
-    let frames = 0;
-    let last = performance.now();
-    let raf = 0;
-    const loop = (now: number) => {
-      frames++;
-      if (now - last >= 500) {
-        setFps(Math.round((frames * 1000) / (now - last)));
-        frames = 0;
-        last = now;
-      }
-      raf = requestAnimationFrame(loop);
-    };
-    raf = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(raf);
-  }, []);
-
-  return (
-    <div className="pointer-events-none fixed top-3 left-3 z-50 rounded-full bg-black/70 px-2.5 py-1 font-mono text-[11px] text-white backdrop-blur-md">
-      {fps} FPS
-    </div>
-  );
-}
-
 function DemoContent({
   keyColor,
   onKeyColorChange,
@@ -290,7 +270,12 @@ function DemoContent({
 }) {
   const { mode, setMode } = useMiuixTheme();
   const [selectedTab, setSelectedTab] = useState("home");
-  const [subPage, setSubPage] = useState<"none" | "themeSettings" | "about" | "licenses">("none");
+  const nav = useNavController<"root" | "themeSettings" | "about" | "licenses">("root");
+  const subPage = nav.current === "root" ? "none" : nav.current;
+  const setSubPage = (next: "none" | "themeSettings" | "about" | "licenses") => {
+    if (next === "none") nav.popToRoot();
+    else nav.push(next);
+  };
 
   // SettingsPage state (1:1 with miuix-wasmJs defaults)
   const [showFpsMonitor, setShowFpsMonitor] = useState(false);
@@ -429,32 +414,15 @@ function DemoContent({
   const currentSubtitle =
     subPage === "none" && selectedTab === "settings" ? "v1.1.0 (1590)" : undefined;
 
-  const [scrolled, setScrolled] = useState(false);
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    window.scrollTo(0, 0);
-  }, [subPage, selectedTab, activeHomeSub?.title]);
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    const onScroll = () => setScrolled(window.scrollY > 1);
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
-
   const handleBack = () => {
-    if (subPage !== "none") setSubPage("none");
+    if (nav.canPop) nav.pop();
     else activeHomeSub?.onBack();
   };
 
   const backIcon =
     subPage !== "none" || activeHomeSub !== null ? (
       topAppBarStyle === 1 ? (
-        <GlassIconButton
-          onClick={handleBack}
-          aria-label="Back"
-          className={!scrolled ? "!bg-transparent !shadow-none !backdrop-blur-none" : undefined}
-        >
+        <GlassIconButton onClick={handleBack} aria-label="Back">
           <SymbolIcon symbol={MiuixIcons.ChevronBackward} size={28} />
         </GlassIconButton>
       ) : (
@@ -468,12 +436,12 @@ function DemoContent({
     typeof window !== "undefined" &&
     window.matchMedia?.("(prefers-color-scheme: dark)").matches;
   const isDarkTheme = mode === "dark" || (mode === "system" && isSystemDark);
-  const transitionClass =
+  const navTransition =
     navTransitionIdx === 1
-      ? "miuix-transition-aosp"
+      ? NavTransitions.AOSP
       : navTransitionIdx === 2
-        ? "miuix-transition-expansion"
-        : "miuix-transition-miuix";
+        ? NavTransitions.Expansion
+        : NavTransitions.MiuixDefault;
 
   const activeTabIndex = Math.max(
     0,
@@ -549,47 +517,35 @@ function DemoContent({
     })),
   ];
 
+  const toGlassItems = (
+    list: { title: string; selected?: boolean; onClick?: () => void; children?: { title: string; selected?: boolean; onClick?: () => void }[] }[],
+  ): GlassDropdownItem[] =>
+    list.map((item) => ({
+      label: item.title,
+      selected: item.selected,
+      onClick: item.onClick,
+      children: item.children ? toGlassItems(item.children) : undefined,
+    }));
+
   const homeActions =
     subPage === "none" && selectedTab === "home" && activeHomeSub === null ? (
       <div className="flex items-center gap-2">
         {topAppBarStyle === 1 ? (
           <>
-            <div className="relative">
-              <GlassIconButton
-                onClick={() => {
-                  setHomeMoreOpen(false);
-                  setHomeOptionsOpen((v) => !v);
-                }}
-                aria-label="Options"
-              >
-                <SymbolIcon symbol={MiuixIcons.Tune} size={28} />
-              </GlassIconButton>
-              <OverlayDropdownMenu
-                open={homeOptionsOpen}
-                onDismissRequest={() => setHomeOptionsOpen(false)}
-                collapseOnSelection={collapseOnSelection}
-                align="end"
-                items={cascadingOptionsItems}
-              />
-            </div>
-            <div className="relative">
-              <GlassIconButton
-                onClick={() => {
-                  setHomeOptionsOpen(false);
-                  setHomeMoreOpen((v) => !v);
-                }}
-                aria-label="More"
-              >
-                <SymbolIcon symbol={MiuixIcons.More} size={28} />
-              </GlassIconButton>
-              <OverlayDropdownMenu
-                open={homeMoreOpen}
-                onDismissRequest={() => setHomeMoreOpen(false)}
-                collapseOnSelection={false}
-                align="end"
-                items={moreDropdownItems}
-              />
-            </div>
+            <GlassIconDropdownMenu
+              icon={<SymbolIcon symbol={MiuixIcons.Tune} size={28} />}
+              collapseOnSelection={collapseOnSelection}
+              align="end"
+              ariaLabel="Options"
+              items={toGlassItems(cascadingOptionsItems)}
+            />
+            <GlassIconDropdownMenu
+              icon={<SymbolIcon symbol={MiuixIcons.More} size={28} />}
+              collapseOnSelection={false}
+              align="end"
+              ariaLabel="More"
+              items={toGlassItems(moreDropdownItems)}
+            />
           </>
         ) : (
           <>
@@ -672,16 +628,20 @@ function DemoContent({
       : undefined;
 
   const toolbarOrientation = toolbarOrientationIdx === 1 ? "vertical" : "horizontal";
+  const toolbarIconClass =
+    toolbarStyleIdx === 1
+      ? "text-[var(--miuix-on-surface)]"
+      : "text-[var(--miuix-on-primary)]";
   const toolbarContent = (
     <>
-      <IconButton aria-label="Edit">
-        <SymbolIcon symbol={MiuixIcons.Edit} size={20} />
+      <IconButton aria-label="Edit" className={toolbarIconClass}>
+        <SymbolIcon symbol={MiuixIcons.Edit} size={24} />
       </IconButton>
-      <IconButton aria-label="Delete">
-        <SymbolIcon symbol={MiuixIcons.Delete} size={20} />
+      <IconButton aria-label="Delete" className={toolbarIconClass}>
+        <SymbolIcon symbol={MiuixIcons.Delete} size={24} />
       </IconButton>
-      <IconButton aria-label="More">
-        <SymbolIcon symbol={MiuixIcons.More} size={20} />
+      <IconButton aria-label="More" className={toolbarIconClass}>
+        <SymbolIcon symbol={MiuixIcons.More} size={24} />
       </IconButton>
     </>
   );
@@ -689,12 +649,19 @@ function DemoContent({
   const floatingToolbar = showFloatingToolbar
     ? toolbarStyleIdx === 1
       ? (
-        <GlassFloatingToolbar orientation={toolbarOrientation}>
+        <GlassFloatingToolbar
+          cornerRadius={20}
+          orientation={toolbarOrientation}
+        >
           {toolbarContent}
         </GlassFloatingToolbar>
       )
       : (
-        <FloatingToolbar orientation={toolbarOrientation}>
+        <FloatingToolbar
+          color="var(--miuix-primary)"
+          cornerRadius={20}
+          orientation={toolbarOrientation}
+        >
           {toolbarContent}
         </FloatingToolbar>
       )
@@ -742,44 +709,9 @@ function DemoContent({
 
   const isTopLevelPager = subPage === "none";
   const showOverlayControls = activeHomeSub === null;
-  const pagerBottomInset = showNavigationBar && showOverlayControls ? (useFloatingNav ? 68 : 56) : 12;
 
   const toolbarPos = TOOLBAR_POSITIONS[toolbarPosIdx];
-  const toolbarPosClass =
-    toolbarPos === ToolbarPosition.TopStart || toolbarPos === ToolbarPosition.BottomStart
-      ? "left-3"
-      : toolbarPos === ToolbarPosition.CenterStart
-        ? "left-3 top-1/2 -translate-y-1/2"
-        : toolbarPos === ToolbarPosition.TopEnd || toolbarPos === ToolbarPosition.BottomEnd
-          ? "right-3"
-          : toolbarPos === ToolbarPosition.CenterEnd
-            ? "right-3 top-1/2 -translate-y-1/2"
-            : "left-1/2 -translate-x-1/2";
-  const isToolbarTop =
-    toolbarPos === ToolbarPosition.TopStart ||
-    toolbarPos === ToolbarPosition.TopCenter ||
-    toolbarPos === ToolbarPosition.TopEnd;
-  const isToolbarBottom =
-    toolbarPos === ToolbarPosition.BottomStart ||
-    toolbarPos === ToolbarPosition.BottomCenter ||
-    toolbarPos === ToolbarPosition.BottomEnd;
-  const toolbarInsetStyle: React.CSSProperties | undefined = isToolbarTop
-    ? { top: (showTopAppBar ? 68 : 12) + 4 }
-    : isToolbarBottom
-      ? { bottom: pagerBottomInset + 4 }
-      : undefined;
-
   const fabPos = FAB_POSITIONS[fabPosIdx];
-  const fabPosClass =
-    fabPos === FabPosition.Start
-      ? "left-3"
-      : fabPos === FabPosition.Center
-        ? "left-1/2 -translate-x-1/2"
-        : "right-3";
-  const fabBottom =
-    (fabPos === FabPosition.EndOverlay || !showNavigationBar || !showOverlayControls
-      ? 12
-      : pagerBottomInset) + 12;
 
   const settingsPageContent = (
     <div className="pt-3">
@@ -926,132 +858,40 @@ function DemoContent({
         style={{ zoom: densityScale / 100 }}
         className={!enableBlur ? "miuix-no-blur" : undefined}
       >
-      {showFpsMonitor ? <FpsOverlay /> : null}
-      {isTopLevelPager ? (
-        <div className="relative h-dvh w-full overflow-hidden bg-[var(--miuix-surface)]">
-          <HorizontalPager
-            pageIndex={activeTabIndex}
-            onPageChange={(idx) => {
-              const target = items[idx];
-              if (target) setSelectedTab(target.id);
-            }}
-            userScrollEnabled={enablePageUserScroll && activeHomeSub === null}
-            overscrollEffect={false}
-            pages={[
-              <Scaffold
-                key="home"
-                scrollMode="container"
-                enableScrollEndHaptic={enableScrollEndHaptic}
-                topBar={
-                  activeHomeSub
-                    ? renderPageTopBar(activeHomeSub.title, undefined, activeHomeSub.actions, backIcon)
-                    : renderPageTopBar("Home", undefined, homeActions)
-                }
-                showScrollBar={false}
-                contentWindowInsets={{ bottom: activeHomeSub ? 12 : pagerBottomInset }}
-              >
-                <div className="mx-auto max-w-4xl">
-                  <HomePage onSubRouteChange={setHomeSubRoute} />
-                </div>
-              </Scaffold>,
-              <Scaffold
-                key="icon"
-                scrollMode="container"
-                enableScrollEndHaptic={enableScrollEndHaptic}
-                topBar={renderPageTopBar("Icon", undefined, iconActions)}
-                showScrollBar={false}
-                contentWindowInsets={{ bottom: pagerBottomInset }}
-              >
-                <div className="mx-auto max-w-4xl">
-                  <IconPage
-                    externalQuery={topAppBarStyle === 1 ? iconSearchQuery : undefined}
-                    showInlineSearch={topAppBarStyle === 0}
-                  />
-                  <GlassSearchOverlay
-                    show={iconSearchOpen}
-                    query={iconSearchQuery}
-                    onQueryChange={setIconSearchQuery}
-                    onDismissRequest={() => setIconSearchOpen(false)}
-                    placeholder="Search icons"
-                  >
-                    <IconPage externalQuery={iconSearchQuery} showInlineSearch={false} />
-                  </GlassSearchOverlay>
-                </div>
-              </Scaffold>,
-              <Scaffold
-                key="color"
-                scrollMode="container"
-                enableScrollEndHaptic={enableScrollEndHaptic}
-                topBar={renderPageTopBar("Color")}
-                showScrollBar={false}
-                contentWindowInsets={{ bottom: pagerBottomInset }}
-              >
-                <div className="mx-auto max-w-4xl">
-                  <ColorPage />
-                </div>
-              </Scaffold>,
-              <Scaffold
-                key="textStyle"
-                scrollMode="container"
-                enableScrollEndHaptic={enableScrollEndHaptic}
-                topBar={renderPageTopBar("TextStyle")}
-                showScrollBar={false}
-                contentWindowInsets={{ bottom: pagerBottomInset }}
-              >
-                <div className="mx-auto max-w-4xl">
-                  <TextStylePage />
-                </div>
-              </Scaffold>,
-              <Scaffold
-                key="settings"
-                scrollMode="container"
-                enableScrollEndHaptic={enableScrollEndHaptic}
-                topBar={renderPageTopBar("Settings", "v1.1.0 (1590)")}
-                showScrollBar={false}
-                contentWindowInsets={{ bottom: pagerBottomInset }}
-              >
-                <div className="mx-auto max-w-4xl">{settingsPageContent}</div>
-              </Scaffold>,
-            ]}
-          />
-          {showOverlayControls && floatingToolbar ? (
-            <div style={toolbarInsetStyle} className={`fixed z-35 ${toolbarPosClass}`}>
-              {floatingToolbar}
-            </div>
-          ) : null}
-          {showOverlayControls && floatingActionButton ? (
-            <div style={{ bottom: fabBottom }} className={`fixed z-40 ${fabPosClass}`}>
-              {floatingActionButton}
-            </div>
-          ) : null}
-          {showOverlayControls ? bottomBar : null}
-        </div>
-      ) : subPage === "about" ? (
-        <AboutPage
-          onBack={() => setSubPage("none")}
-          onOpenLicenses={() => setSubPage("licenses")}
-          glass={topAppBarStyle === 1}
-        />
-      ) : subPage === "licenses" ? (
-        <LicensePage
-          onBack={() => setSubPage("about")}
-          useGlassTopBar={topAppBarStyle === 1}
-        />
-      ) : (
-      <Scaffold
-        topBar={topBar}
-        enableScrollEndHaptic={enableScrollEndHaptic}
-      >
-        <div
-          key={subPage}
-          className={
-            subPage !== "none"
-              ? `mx-auto max-w-4xl ${transitionClass} ${enableCornerClip ? "overflow-hidden rounded-[24px]" : ""}`
-              : "mx-auto max-w-4xl"
+      {showFpsMonitor ? <FPSMonitor /> : null}
+      <NavDisplay
+        controller={nav}
+        transition={navTransition}
+        enableCornerClip={enableCornerClip}
+        dimAmount={enableDim ? 0.5 : 0}
+        blockInputDuringTransition={blockInputTransition}
+        fullScreen
+        entryProvider={(route) => {
+          if (route === "about") {
+            return (
+              <AboutPage
+                onBack={() => nav.pop()}
+                onOpenLicenses={() => nav.push("licenses")}
+                glass={topAppBarStyle === 1}
+              />
+            );
           }
-        >
-          {subPage === "themeSettings" && (
-            <div>
+          if (route === "licenses") {
+            return (
+              <LicensePage
+                onBack={() => nav.pop()}
+                useGlassTopBar={topAppBarStyle === 1}
+              />
+            );
+          }
+          if (route === "themeSettings") {
+            return (
+              <Scaffold
+                scrollMode="container"
+                topBar={topBar}
+                enableScrollEndHaptic={enableScrollEndHaptic}
+              >
+                <div className="mx-auto max-w-4xl">
               <div
                 role="radiogroup"
                 aria-label="Theme Mode"
@@ -1264,12 +1104,115 @@ function DemoContent({
                   }
                 />
               </GlassDialog>
-            </div>
-          )}
-
-        </div>
-      </Scaffold>
-      )}
+                </div>
+              </Scaffold>
+            );
+          }
+          return (
+            <Scaffold
+              scrollMode="container"
+              enableOverScroll={false}
+              enableScrollEndHaptic={false}
+              showScrollBar={false}
+              bottomBar={showOverlayControls ? bottomBar : undefined}
+              floatingToolbar={showOverlayControls ? floatingToolbar : undefined}
+              floatingToolbarPosition={toolbarPos}
+              floatingActionButton={showOverlayControls ? floatingActionButton : undefined}
+              floatingActionButtonPosition={fabPos}
+              content={(outerPadding) => {
+                const pagerBottomInset = outerPadding.bottom || 12;
+                return (
+                  <HorizontalPager
+                    pageIndex={activeTabIndex}
+                    onPageChange={(idx) => {
+                      const target = items[idx];
+                      if (target) setSelectedTab(target.id);
+                    }}
+                    userScrollEnabled={enablePageUserScroll && activeHomeSub === null}
+                    overscrollEffect={false}
+                    pages={[
+                      <Scaffold
+                        key="home"
+                        scrollMode="container"
+                        enableScrollEndHaptic={enableScrollEndHaptic}
+                        topBar={
+                          activeHomeSub
+                            ? renderPageTopBar(activeHomeSub.title, undefined, activeHomeSub.actions, backIcon)
+                            : renderPageTopBar("Home", undefined, homeActions)
+                        }
+                        showScrollBar={false}
+                        contentWindowInsets={{ bottom: activeHomeSub ? 12 : pagerBottomInset }}
+                      >
+                        <div className="mx-auto max-w-4xl">
+                          <HomePage onSubRouteChange={setHomeSubRoute} />
+                        </div>
+                      </Scaffold>,
+                      <Scaffold
+                        key="icon"
+                        scrollMode="container"
+                        enableScrollEndHaptic={enableScrollEndHaptic}
+                        topBar={renderPageTopBar("Icon", undefined, iconActions)}
+                        showScrollBar={false}
+                        contentWindowInsets={{ bottom: pagerBottomInset }}
+                      >
+                        <div className="mx-auto max-w-4xl">
+                          <IconPage
+                            externalQuery={topAppBarStyle === 1 ? iconSearchQuery : undefined}
+                            showInlineSearch={topAppBarStyle === 0}
+                          />
+                          <GlassSearchOverlay
+                            show={iconSearchOpen}
+                            query={iconSearchQuery}
+                            onQueryChange={setIconSearchQuery}
+                            onDismissRequest={() => setIconSearchOpen(false)}
+                            placeholder="Search icons"
+                          >
+                            <IconPage externalQuery={iconSearchQuery} showInlineSearch={false} />
+                          </GlassSearchOverlay>
+                        </div>
+                      </Scaffold>,
+                      <Scaffold
+                        key="color"
+                        scrollMode="container"
+                        enableScrollEndHaptic={enableScrollEndHaptic}
+                        topBar={renderPageTopBar("Color")}
+                        showScrollBar={false}
+                        contentWindowInsets={{ bottom: pagerBottomInset }}
+                      >
+                        <div className="mx-auto max-w-4xl">
+                          <ColorPage />
+                        </div>
+                      </Scaffold>,
+                      <Scaffold
+                        key="textStyle"
+                        scrollMode="container"
+                        enableScrollEndHaptic={enableScrollEndHaptic}
+                        topBar={renderPageTopBar("TextStyle")}
+                        showScrollBar={false}
+                        contentWindowInsets={{ bottom: pagerBottomInset }}
+                      >
+                        <div className="mx-auto max-w-4xl">
+                          <TextStylePage />
+                        </div>
+                      </Scaffold>,
+                      <Scaffold
+                        key="settings"
+                        scrollMode="container"
+                        enableScrollEndHaptic={enableScrollEndHaptic}
+                        topBar={renderPageTopBar("Settings", "v1.1.0 (1590)")}
+                        showScrollBar={false}
+                        contentWindowInsets={{ bottom: pagerBottomInset }}
+                      >
+                        <div className="mx-auto max-w-4xl">{settingsPageContent}</div>
+                      </Scaffold>,
+                    ]}
+                  />
+                );
+              }}
+            />
+          );
+        }}
+      />
       </div>
     </SquircleProvider>
   );

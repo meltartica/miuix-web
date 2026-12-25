@@ -1,10 +1,10 @@
 import React, { useState } from "react";
 import {
   BlurSurface,
+  Button,
   Card,
   EdgeStrokeBox,
   GlassBottomSheet,
-  GlassButton,
   GlassCard,
   GlassDialog,
   GlassDropdownPopup,
@@ -66,8 +66,8 @@ export function GlassPage({ onBack }: { onBack?: () => void }) {
         <GlassCard className="p-4">
           <Text text="GlassCard" variant="headline2" fontWeight={600} />
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            <GlassButton onClick={() => setShowDialog(true)}>GlassDialog</GlassButton>
-            <GlassButton onClick={() => setShowSheet(true)}>GlassBottomSheet</GlassButton>
+            <Button onClick={() => setShowDialog(true)}>GlassDialog</Button>
+            <Button onClick={() => setShowSheet(true)}>GlassBottomSheet</Button>
             <GlassIconButton onClick={() => setShowSearchOverlay(true)} aria-label="Search">
               <SymbolIcon symbol={MiuixIcons.Search} size={28} />
             </GlassIconButton>
@@ -120,7 +120,7 @@ export function GlassPage({ onBack }: { onBack?: () => void }) {
 
       <div className="mx-3 relative flex flex-wrap gap-2">
         <div className="relative">
-          <GlassButton onClick={() => setShowPopup((v) => !v)}>GlassPopup</GlassButton>
+          <Button onClick={() => setShowPopup((v) => !v)}>GlassPopup</Button>
           <GlassPopup show={showPopup} onDismissRequest={() => setShowPopup(false)}>
             <div className="p-3 min-w-[160px]">
               <Text text="GlassPopup Content" variant="body2" />
@@ -128,7 +128,7 @@ export function GlassPage({ onBack }: { onBack?: () => void }) {
           </GlassPopup>
         </div>
         <div className="relative">
-          <GlassButton onClick={() => setShowSecondaryPopup((v) => !v)}>GlassSecondaryPopup</GlassButton>
+          <Button onClick={() => setShowSecondaryPopup((v) => !v)}>GlassSecondaryPopup</Button>
           <GlassSecondaryPopup show={showSecondaryPopup} onDismissRequest={() => setShowSecondaryPopup(false)}>
             <div className="p-3 min-w-[160px]">
               <Text text="GlassSecondaryPopup" variant="body2" />
@@ -136,7 +136,7 @@ export function GlassPage({ onBack }: { onBack?: () => void }) {
           </GlassSecondaryPopup>
         </div>
         <div className="relative">
-          <GlassButton onClick={() => setShowTransformPopup((v) => !v)}>GlassTransformPopup</GlassButton>
+          <Button onClick={() => setShowTransformPopup((v) => !v)}>GlassTransformPopup</Button>
           <GlassTransformPopup show={showTransformPopup} onDismissRequest={() => setShowTransformPopup(false)}>
             <div className="p-3 min-w-[160px]">
               <Text text="GlassTransformPopup" variant="body2" />
@@ -144,7 +144,7 @@ export function GlassPage({ onBack }: { onBack?: () => void }) {
           </GlassTransformPopup>
         </div>
         <div className="relative">
-          <GlassButton onClick={() => setShowDropdownPopup((v) => !v)}>GlassDropdownPopup</GlassButton>
+          <Button onClick={() => setShowDropdownPopup((v) => !v)}>GlassDropdownPopup</Button>
           <GlassDropdownPopup
             show={showDropdownPopup}
             items={["Item A", "Item B", "Item C"]}

@@ -71,65 +71,70 @@ export function AboutPage({ onBack, onOpenLicenses, glass = false }: AboutPagePr
 
   const logoSpacerRef = useRef<HTMLDivElement>(null);
   const logoHeaderRef = useRef<HTMLDivElement>(null);
-  const [logoHeight, setLogoHeight] = useState(320);
+  const [logoHeight, setLogoHeight] = useState(313);
+  const [headerHeight, setHeaderHeight] = useState(56);
   // Upstream: the cards item is at least viewport-height tall (Spacer(fillParentMaxHeight)),
   // so the list scrolls until the cards sit directly under the top bar.
   const [cardsMinHeight, setCardsMinHeight] = useState(0);
 
   useEffect(() => {
-    const measureCards = () => {
-      const headerH = document.querySelector("header")?.getBoundingClientRect().height ?? 52;
-      setCardsMinHeight(Math.max(0, window.innerHeight - headerH - 12));
-    };
-    measureCards();
-    window.addEventListener("resize", measureCards, { passive: true });
-    return () => window.removeEventListener("resize", measureCards);
-  }, []);
-
-  useEffect(() => {
     const measure = () => {
+      const h = document.querySelector("header")?.getBoundingClientRect().height ?? 56;
+      setHeaderHeight(h);
+      setCardsMinHeight(Math.max(0, window.innerHeight - h - 12));
       if (logoHeaderRef.current) {
         setLogoHeight(logoHeaderRef.current.offsetHeight);
       }
     };
     measure();
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
+    if (ro && logoHeaderRef.current) ro.observe(logoHeaderRef.current);
+    const headerEl = document.querySelector("header");
+    if (ro && headerEl) ro.observe(headerEl);
     window.addEventListener("resize", measure, { passive: true });
-    return () => window.removeEventListener("resize", measure);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener("resize", measure);
+    };
   }, []);
 
   useEffect(() => {
+    const scrollHost =
+      (logoSpacerRef.current?.closest('[data-miuix-nav-scroll="true"]') as HTMLElement | null) ??
+      null;
     let settleTimer: number | null = null;
+    const getScrollY = () => (scrollHost ? scrollHost.scrollTop : window.scrollY);
+    const getMaxScroll = () =>
+      scrollHost
+        ? Math.max(1, scrollHost.scrollHeight - scrollHost.clientHeight)
+        : Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
     const getSnapTarget = () => {
       const spacerH = logoSpacerRef.current?.offsetHeight || 396;
-      const maxScroll = Math.max(
-        1,
-        document.documentElement.scrollHeight - window.innerHeight,
-      );
-      return Math.min(spacerH, maxScroll);
+      return Math.min(spacerH, getMaxScroll());
     };
     const onScroll = () => {
       const snapTarget = getSnapTarget();
-      const progress = clamp(window.scrollY / Math.max(1, snapTarget), 0, 1);
+      const progress = clamp(getScrollY() / Math.max(1, snapTarget), 0, 1);
       setScrollProgress(progress);
 
       if (settleTimer !== null) window.clearTimeout(settleTimer);
       if (progress > 0.01 && progress < 0.99) {
         settleTimer = window.setTimeout(() => {
           const curTarget = getSnapTarget();
-          const curProgress = clamp(window.scrollY / Math.max(1, curTarget), 0, 1);
+          const curProgress = clamp(getScrollY() / Math.max(1, curTarget), 0, 1);
           if (curProgress > 0.01 && curProgress < 0.99) {
-            window.scrollTo({
-              top: curProgress >= 0.45 ? curTarget : 0,
-              behavior: "smooth",
-            });
+            const top = curProgress >= 0.45 ? curTarget : 0;
+            if (scrollHost) scrollHost.scrollTo({ top, behavior: "smooth" });
+            else window.scrollTo({ top, behavior: "smooth" });
           }
         }, 140);
       }
     };
     onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
+    const target: EventTarget = scrollHost ?? window;
+    target.addEventListener("scroll", onScroll, { passive: true });
     return () => {
-      window.removeEventListener("scroll", onScroll);
+      target.removeEventListener("scroll", onScroll);
       if (settleTimer !== null) window.clearTimeout(settleTimer);
     };
   }, []);
@@ -179,11 +184,12 @@ export function AboutPage({ onBack, onOpenLicenses, glass = false }: AboutPagePr
       logoHeight={logoHeight + 126}
       onFrame={handleFrame}
     >
-      {/* Fixed logo header behind scrolling cards */}
-      <div
-        ref={logoHeaderRef}
-        className="pointer-events-none fixed inset-x-0 top-0 z-0 flex flex-col items-center pt-[150px]"
-      >
+      {/* Sticky zero-height logo header behind scrolling cards */}
+      <div className="pointer-events-none sticky top-0 z-0 h-0 w-full overflow-visible">
+        <div
+          ref={logoHeaderRef}
+          className="flex flex-col items-center pt-[188px]"
+        >
         <div
           style={{
             opacity: 1 - iconProgress,
@@ -209,7 +215,7 @@ export function AboutPage({ onBack, onOpenLicenses, glass = false }: AboutPagePr
             WebkitTextFillColor: "transparent",
             color: "transparent",
           }}
-          className="mt-3 mb-[5px] px-2"
+          className="mt-3 mb-[5px] px-2 leading-[1.15]"
         >
           <Text
             text="Miuix for React"
@@ -231,6 +237,7 @@ export function AboutPage({ onBack, onOpenLicenses, glass = false }: AboutPagePr
             color="var(--miuix-on-surface-variant-summary)"
           />
         </div>
+        </div>
       </div>
 
       <Scaffold topBar={topBar} containerColor="transparent">
@@ -238,7 +245,7 @@ export function AboutPage({ onBack, onOpenLicenses, glass = false }: AboutPagePr
           <div
             ref={logoSpacerRef}
             onClick={() => setShowTextureSet(true)}
-            style={{ height: Math.max(200, logoHeight - 50 + 126) }}
+            style={{ height: Math.max(200, logoHeight - headerHeight + 126) }}
             className="w-full cursor-pointer"
             aria-label="Open Background Effect Settings"
           />
@@ -293,6 +300,7 @@ export function AboutPage({ onBack, onOpenLicenses, glass = false }: AboutPagePr
       <GlassBottomSheet
         show={showTextureSet}
         title="Background Effect"
+        insideMargin={{ width: 0, height: 0 }}
         onDismissRequest={() => setShowTextureSet(false)}
       >
         <div className="pb-4">
