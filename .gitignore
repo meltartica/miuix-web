@@ -2,5 +2,6 @@ node_modules/
 dist/
 demo/node_modules/
 demo/dist/
+package-lock.json
 .DS_Store
 *.tsbuildinfo
