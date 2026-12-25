@@ -5,3 +5,4 @@ demo/dist/
 package-lock.json
 .DS_Store
 *.tsbuildinfo
+graphify-out/
