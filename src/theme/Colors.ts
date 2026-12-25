@@ -123,7 +123,7 @@ export function darkColorScheme(overrides?: Partial<MiuixColors>): MiuixColors {
     primaryVariant: "#0073DD",
     onPrimaryVariant: "#99C7F1",
     error: "#F12522",
-    onError: "#690005",
+    onError: "#FFFFFF",
     errorContainer: "#2E0603",
     onErrorContainer: "#FFDAD6",
     disabledPrimary: "#253E64",

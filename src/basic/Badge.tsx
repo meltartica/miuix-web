@@ -6,7 +6,7 @@ export const BadgeDefaults = {
   LargeSize: 16,
   HorizontalPadding: 4,
   containerColor: "var(--miuix-error)",
-  contentColor: "var(--miuix-on-primary)",
+  contentColor: "var(--miuix-on-error)",
 } as const;
 
 export interface BadgeProps {
@@ -88,8 +88,11 @@ export function BadgedBox({
   const isContentBadge =
     hasContent ??
     (React.isValidElement(badge) &&
-      (badge.props as { children?: React.ReactNode }).children !== undefined &&
-      (badge.props as { children?: React.ReactNode }).children !== null);
+      (((badge.props as { children?: React.ReactNode; content?: React.ReactNode }).children !==
+        undefined &&
+        (badge.props as { children?: React.ReactNode }).children !== null) ||
+        ((badge.props as { content?: React.ReactNode }).content !== undefined &&
+          (badge.props as { content?: React.ReactNode }).content !== null)));
 
   const horizOffset = isContentBadge ? 12 : 6;
   const vertOffset = isContentBadge ? 14 : 6;
