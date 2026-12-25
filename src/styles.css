@@ -1,5 +1,6 @@
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/utilities.css" layer(utilities);
+@custom-variant dark (&:where(.dark, .dark *, [data-miuix-theme="dark"], [data-miuix-theme="dark"] *));
 @source ".";
 
 @font-face {
@@ -108,8 +109,9 @@
   --miuix-slider-key-point-fg: #6eb5ff;
   --miuix-slider-bg: rgba(0, 0, 0, 0.06);
 
-  --miuix-glass-bg: rgba(255, 255, 255, 0.78);
-  --miuix-glass-thin-bg: rgba(255, 255, 255, 0.74);
+  --miuix-glass-bg: rgba(255, 255, 255, 0.62);
+  --miuix-glass-thin-bg: rgba(255, 255, 255, 0.54);
+  --miuix-glass-toolbar-bg: rgba(255, 255, 255, 0.72);
   --miuix-glass-border: rgba(255, 255, 255, 0.72);
   --miuix-glass-shadow: 0 8px 28px rgba(0, 0, 0, 0.08);
   color-scheme: light;
@@ -177,8 +179,9 @@
   --miuix-slider-key-point-fg: #5daaff;
   --miuix-slider-bg: rgba(255, 255, 255, 0.15);
 
-  --miuix-glass-bg: rgba(18, 18, 20, 0.78);
-  --miuix-glass-thin-bg: rgba(28, 28, 30, 0.74);
+  --miuix-glass-bg: rgba(20, 20, 20, 0.62);
+  --miuix-glass-thin-bg: rgba(28, 28, 28, 0.85);
+  --miuix-glass-toolbar-bg: rgba(34, 34, 36, 0.74);
   --miuix-glass-border: rgba(255, 255, 255, 0.1);
   --miuix-glass-shadow: 0 10px 34px rgba(0, 0, 0, 0.55);
   color-scheme: dark;
@@ -226,8 +229,8 @@ html:has(.miuix-root)::-webkit-scrollbar,
 
 .miuix-glass {
   background-color: var(--miuix-glass-bg);
-  -webkit-backdrop-filter: blur(28px) saturate(180%);
-  backdrop-filter: blur(28px) saturate(180%);
+  -webkit-backdrop-filter: blur(12px) saturate(160%);
+  backdrop-filter: blur(12px) saturate(160%);
   box-shadow: inset 0 0 0 1px var(--miuix-glass-border), var(--miuix-glass-shadow);
 }
 
@@ -249,19 +252,88 @@ html:has(.miuix-root)::-webkit-scrollbar,
 
 @keyframes miuix-page-miuix {
   from {
-    opacity: 0.92;
-    transform: translate3d(28%, 0, 0) scale(0.98);
+    transform: translate3d(100%, 0, 0);
   }
   to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes miuix-page-miuix-cover {
+  from {
     opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    opacity: 0.9;
+    transform: translate3d(-25%, 0, 0);
   }
 }
 
 @keyframes miuix-page-aosp {
+  0% {
+    opacity: 0;
+    transform: translate3d(96px, 0, 0);
+  }
+  28% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes miuix-page-aosp-cover {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-96px, 0, 0);
+  }
+}
+
+@keyframes miuix-page-expansion {
+  0% {
+    opacity: 1;
+    clip-path: inset(
+      var(--miuix-exp-top, 7.5%)
+      var(--miuix-exp-right, 7.5%)
+      var(--miuix-exp-bottom, 7.5%)
+      var(--miuix-exp-left, 7.5%)
+      round 20px
+    );
+    transform: scale(var(--miuix-exp-s, 0.85));
+  }
+  100% {
+    opacity: 1;
+    clip-path: inset(0px 0px 0px 0px round 0px);
+    transform: scale(1);
+  }
+}
+
+@keyframes miuix-page-scrim-in {
   from {
     opacity: 0;
-    transform: translate3d(0, 24px, 0);
+  }
+  to {
+    opacity: 0.5;
+  }
+}
+
+@keyframes miuix-page-miuix-pop {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(100%, 0, 0);
+  }
+}
+
+@keyframes miuix-page-miuix-reveal {
+  from {
+    opacity: 0.9;
+    transform: translate3d(-25%, 0, 0);
   }
   to {
     opacity: 1;
@@ -269,27 +341,106 @@ html:has(.miuix-root)::-webkit-scrollbar,
   }
 }
 
-@keyframes miuix-page-expansion {
-  from {
+@keyframes miuix-page-aosp-pop {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  26% {
     opacity: 0;
-    transform: scale(0.9);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(96px, 0, 0);
+  }
+}
+
+@keyframes miuix-page-aosp-reveal {
+  from {
+    transform: translate3d(-96px, 0, 0);
   }
   to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes miuix-page-expansion-pop {
+  0% {
     opacity: 1;
+    clip-path: inset(0px 0px 0px 0px round 0px);
     transform: scale(1);
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    clip-path: inset(
+      var(--miuix-exp-top, 7.5%)
+      var(--miuix-exp-right, 7.5%)
+      var(--miuix-exp-bottom, 7.5%)
+      var(--miuix-exp-left, 7.5%)
+      round 20px
+    );
+    transform: scale(var(--miuix-exp-s, 0.85));
+  }
+}
+
+@keyframes miuix-page-scrim-out {
+  from {
+    opacity: 0.5;
+  }
+  to {
+    opacity: 0;
   }
 }
 
 .miuix-transition-miuix {
-  animation: miuix-page-miuix 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: miuix-page-miuix 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.miuix-transition-miuix-cover {
+  animation: miuix-page-miuix-cover 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.miuix-transition-miuix-pop {
+  animation: miuix-page-miuix-pop 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.miuix-transition-miuix-reveal {
+  animation: miuix-page-miuix-reveal 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .miuix-transition-aosp {
-  animation: miuix-page-aosp 0.26s cubic-bezier(0.2, 0, 0, 1) both;
+  animation: miuix-page-aosp 0.45s cubic-bezier(0.05, 0.7, 0.1, 1) both;
+}
+
+.miuix-transition-aosp-cover {
+  animation: miuix-page-aosp-cover 0.45s cubic-bezier(0.05, 0.7, 0.1, 1) both;
+}
+
+.miuix-transition-aosp-pop {
+  animation: miuix-page-aosp-pop 0.45s cubic-bezier(0.05, 0.7, 0.1, 1) both;
+}
+
+.miuix-transition-aosp-reveal {
+  animation: miuix-page-aosp-reveal 0.45s cubic-bezier(0.05, 0.7, 0.1, 1) both;
 }
 
 .miuix-transition-expansion {
-  animation: miuix-page-expansion 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: miuix-page-expansion 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.miuix-transition-expansion-pop {
+  animation: miuix-page-expansion-pop 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.miuix-transition-scrim {
+  animation: miuix-page-scrim-in 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.miuix-transition-scrim-out {
+  animation: miuix-page-scrim-out 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .miuix-bar-blur {

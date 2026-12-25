@@ -36,7 +36,7 @@ export function GlassIconButton({
   const resolvedFill =
     fill ??
     topBarState?.fill ??
-    (resolvedDark ? "rgba(20, 20, 22, 0.62)" : "rgba(255, 255, 255, 0.72)");
+    (resolvedDark ? "rgba(22, 22, 22, 0.55)" : "rgba(255, 255, 255, 0.56)");
   const resolvedStroke =
     stroke !== undefined
       ? stroke
@@ -74,8 +74,8 @@ export function GlassIconButton({
           : {
               backgroundColor: resolvedFill,
               boxShadow: combinedShadow || "none",
-              backdropFilter: "blur(20px) saturate(180%)",
-              WebkitBackdropFilter: "blur(20px) saturate(180%)",
+              backdropFilter: "blur(10px) saturate(160%)",
+              WebkitBackdropFilter: "blur(10px) saturate(160%)",
             }),
         ...style,
       }}

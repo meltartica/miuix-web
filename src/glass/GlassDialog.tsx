@@ -49,7 +49,7 @@ export function GlassDialogButton({
   style,
   children,
 }: GlassDialogButtonProps) {
-  const { resolvedDark } = useMiuixTheme();
+  const { resolvedDark, isDynamicColor } = useMiuixTheme();
   const roleStyle: CSSProperties =
     role === "Primary"
       ? { backgroundColor: "var(--miuix-primary)", color: "var(--miuix-on-primary)" }
@@ -140,7 +140,7 @@ export function GlassDialog({
   className,
   style,
 }: GlassDialogProps) {
-  const { resolvedDark } = useMiuixTheme();
+  const { resolvedDark, isDynamicColor } = useMiuixTheme();
   const isOpen = show ?? open ?? false;
   useEffect(() => {
     if (!isOpen) {
@@ -155,6 +155,16 @@ export function GlassDialog({
   }, [isOpen, onDismissRequest, onDismissFinished]);
 
   if (!isOpen) return null;
+
+  const baseDialogBg = resolvedDark ? "rgba(44, 44, 46, 0.68)" : "rgba(255, 255, 255, 0.72)";
+  const resolvedDialogBg =
+    containerColor ??
+    (isDynamicColor
+      ? `color-mix(in srgb, ${baseDialogBg} 55%, color-mix(in srgb, var(--miuix-surface-container-high) 72%, transparent))`
+      : baseDialogBg);
+  const resolvedDialogStroke = resolvedDark
+    ? "inset 0 0 0 0.8px rgba(255, 255, 255, 0.08), inset 0.5px 0.5px 0.5px rgba(255, 255, 255, 0.2)"
+    : "inset 0 0 0 0.8px rgba(255, 255, 255, 0.55), inset 0.5px 0.5px 0.5px rgba(255, 255, 255, 0.85)";
 
   const dialogNode = (
     <div
@@ -175,17 +185,13 @@ export function GlassDialog({
           maxWidth,
           borderRadius: cornerRadius ?? 32,
           padding: `${insideMargin.height}px ${insideMargin.width}px`,
-          backgroundColor:
-            containerColor ??
-            (resolvedDark ? "rgba(44, 44, 46, 0.68)" : "rgba(255, 255, 255, 0.72)"),
-          border: resolvedDark
-            ? "1px solid rgba(255, 255, 255, 0.14)"
-            : "1px solid rgba(255, 255, 255, 0.65)",
+          backgroundColor: resolvedDialogBg,
+          boxShadow: resolvedDialogStroke,
           backdropFilter: "blur(32px) saturate(170%)",
           WebkitBackdropFilter: "blur(32px) saturate(170%)",
           ...style,
         }}
-        className={cn("w-full shadow-2xl", className)}
+        className={cn("w-full", className)}
       >
         {title ? (
           <h2 className="text-center text-[19px] font-medium" style={{ color: titleColor }}>

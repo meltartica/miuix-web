@@ -396,7 +396,6 @@ export {
   GlassBottomSheetDefaults,
   type GlassBottomSheetProps,
 } from "./glass/GlassBottomSheet";
-export { GlassButton, type GlassButtonProps } from "./glass/GlassButton";
 export { GlassCard, GlassCardDefaults, type GlassCardProps } from "./glass/GlassCard";
 export {
   GlassDialog,
@@ -431,6 +430,8 @@ export {
   type GlassFloatingToolbarProps,
 } from "./glass/GlassFloatingToolbar";
 export { GlassIconButton, type GlassIconButtonProps } from "./glass/GlassIconButton";
+export { GlassMotion } from "./glass/GlassMotion";
+export { glassPressScale } from "./glass/GlassPress";
 export {
   GlassNavigationBar,
   GlassNavigationBarDefaults,

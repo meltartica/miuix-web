@@ -2,6 +2,7 @@ import React, { useLayoutEffect, useRef, useState } from "react";
 import { MiuixSpringPresets, useFolmeSpring } from "../anim/folmeSpring";
 import { BadgedBox } from "../basic/Badge";
 import type { NavigationBarDisplayMode, NavigationItem } from "../basic/NavigationBar";
+import { useMiuixTheme } from "../theme/MiuixTheme";
 import { cn } from "../utils/cn";
 
 export const GlassNavigationBarDefaults = {
@@ -67,9 +68,20 @@ function GlassNavigationIndicator({
     chipPressed ? MiuixSpringPresets.PressDown : MiuixSpringPresets.PressUp,
   );
 
+  const { resolvedDark, isDynamicColor } = useMiuixTheme();
   const clampedLeft = clamp(animatedLeft, minLeft, maxRight);
   const clampedRight = clamp(animatedRight, clampedLeft, maxRight);
   const width = Math.max(0, clampedRight - clampedLeft);
+
+  const indicatorBg = isDynamicColor
+    ? `color-mix(in srgb, var(--miuix-primary) ${chipPressed ? "26%" : "12%"}, transparent)`
+    : resolvedDark
+      ? chipPressed
+        ? "rgba(255, 255, 255, 0.26)"
+        : "rgba(255, 255, 255, 0.12)"
+      : chipPressed
+        ? "rgba(0, 0, 0, 0.16)"
+        : "rgba(0, 0, 0, 0.06)";
 
   return (
     <div
@@ -78,13 +90,9 @@ function GlassNavigationIndicator({
         left: clampedLeft,
         width,
         transform: `scale(${pressScale})`,
+        backgroundColor: indicatorBg,
       }}
-      className={cn(
-        "pointer-events-none absolute top-[3px] bottom-[3px] rounded-full transition-colors duration-150",
-        chipPressed
-          ? "bg-black/[0.16] dark:bg-white/[0.26]"
-          : "bg-black/[0.06] dark:bg-white/[0.12]",
-      )}
+      className="pointer-events-none absolute top-[3px] bottom-[3px] rounded-full transition-colors duration-150"
     />
   );
 }
@@ -218,8 +226,8 @@ export function GlassNavigationBar({
         onPointerCancel={handlePointerCancel}
         style={{
           backgroundColor: "var(--miuix-glass-thin-bg)",
-          backdropFilter: "blur(20px) saturate(180%)",
-          WebkitBackdropFilter: "blur(20px) saturate(180%)",
+          backdropFilter: "blur(10px) saturate(160%)",
+          WebkitBackdropFilter: "blur(10px) saturate(160%)",
         }}
         className="pointer-events-auto miuix-glass relative flex min-h-[54px] w-full touch-none items-center rounded-full px-2 select-none"
       >
@@ -252,18 +260,25 @@ export function GlassNavigationBar({
                     onSelect(item.id);
                   }
                 }}
-                style={{
-                  opacity: isPressed ? GlassNavigationBarDefaults.PressedAlpha : 1,
-                }}
-                className="flex min-h-[54px] flex-1 cursor-pointer flex-col items-center justify-center px-[5px] py-[6px] text-[var(--miuix-on-background)] transition-opacity duration-150 focus:outline-none"
+                className="flex min-h-[54px] flex-1 cursor-pointer flex-col items-center justify-center px-[5px] py-[6px] text-[var(--miuix-on-background)] focus:outline-none"
               >
                 <BadgedBox badge={item.badge}>
-                  <span className="flex h-[25px] w-[25px] items-center justify-center">
+                  <span
+                    style={{
+                      opacity: isPressed ? GlassNavigationBarDefaults.PressedAlpha : 1,
+                    }}
+                    className="flex h-[25px] w-[25px] items-center justify-center transition-opacity duration-150"
+                  >
                     {item.icon}
                   </span>
                 </BadgedBox>
                 {showText ? (
-                  <span className="max-w-full truncate text-center text-[11px] leading-[1.2] font-normal">
+                  <span
+                    style={{
+                      opacity: isPressed ? GlassNavigationBarDefaults.PressedAlpha : 1,
+                    }}
+                    className="max-w-full truncate text-center text-[11px] leading-[1.2] font-normal transition-opacity duration-150"
+                  >
                     {item.label}
                   </span>
                 ) : null}
