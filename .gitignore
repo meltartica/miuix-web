@@ -6,3 +6,8 @@ package-lock.json
 .DS_Store
 *.tsbuildinfo
 graphify-out/
+
+# Temporary files
+.tmp/
+*.tmp
+*.temp
