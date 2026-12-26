@@ -45,6 +45,7 @@ export {
 // Color Spaces & Transforms
 export { toHsv, toOkLab, toOkLch } from "./color/api/Extensions";
 export {
+  parseCssAlpha,
   parseCssColorToRgb01,
   rgb01ToCss,
   Transforms,
@@ -60,15 +61,22 @@ export { OkLab } from "./color/space/OkLab";
 export { OkLch } from "./color/space/OkLch";
 
 // Icons (miuix-icons-symbol)
+// Icons are tree-shakeable via subpath exports: `miuix-web/icons`, `miuix-web/icons/<Name>`,
+// or opt-in full catalog `miuix-web/icons/all`.
 export { SymbolIcon, type SymbolIconProps } from "./icons/SymbolIcon";
 export {
   advanceWidthAt,
+  DEFAULT_ASCENT,
+  DEFAULT_DESCENT,
+  DEFAULT_EM_HEIGHT,
+  emHeight,
+  SymbolCategories,
   symbolToSvgData,
   SymbolWeights,
+  widthRatio,
   type SymbolCategory,
   type VariableSymbol,
 } from "./icons/symbolDecoder";
-export { MiuixIcons } from "./icons/symbols";
 
 // Basic
 export {
@@ -127,10 +135,27 @@ export {
   ColorPalette,
   ColorPicker,
   ColorSpace,
-  HsvAlphaSlider,
+  drawCheckerboard,
   HsvHueSlider,
   HsvSaturationSlider,
   HsvValueSlider,
+  HsvAlphaSlider,
+  HsvColorPicker,
+  OkHsvHueSlider,
+  OkHsvSaturationSlider,
+  OkHsvValueSlider,
+  OkHsvAlphaSlider,
+  OkHsvColorPicker,
+  OkLabLightnessSlider,
+  OkLabAChannelSlider,
+  OkLabBChannelSlider,
+  OkLabAlphaSlider,
+  OkLabColorPicker,
+  OkLchLightnessSlider,
+  OkLchChromaSlider,
+  OkLchHueSlider,
+  OkLchAlphaSlider,
+  OkLchColorPicker,
   type ColorPaletteProps,
   type ColorPickerProps,
 } from "./basic/ColorPicker";
@@ -161,6 +186,7 @@ export {
 export { Icon, type IconProps } from "./basic/Icon";
 export { IconButton, IconButtonDefaults, type IconButtonProps } from "./basic/IconButton";
 export {
+  DropdownArrowEndAction,
   DropdownDefaults,
   DropdownImpl,
   ListPopup,
@@ -173,12 +199,15 @@ export {
   WindowListPopup,
   type DropdownColors,
   type DropdownEntry,
-  type DropdownImplProps,
   type DropdownItem,
   type ListPopupItem,
   type ListPopupProps,
   type PopupPositionProviderAlign,
 } from "./basic/ListPopup";
+export type {
+  DropdownArrowEndActionProps,
+  DropdownImplProps,
+} from "./basic/Dropdown";
 export {
   FloatingNavigationBar,
   FloatingNavigationBarDefaults,
@@ -245,6 +274,8 @@ export {
 } from "./basic/Scaffold";
 export {
   ScrollBarDefaults,
+  HorizontalScrollBar,
+  type HorizontalScrollBarProps,
   VerticalScrollBar,
   type VerticalScrollBarProps,
 } from "./basic/ScrollBar";
@@ -256,13 +287,19 @@ export {
   type SearchBarProps,
 } from "./basic/SearchBar";
 export {
+  SearchClearButton,
+  type SearchClearButtonProps,
+} from "./basic/SearchClearButton";
+export {
   RangeSlider,
   Slider,
   SliderDefaults,
+  VerticalSlider,
   type RangeSliderProps,
   type SliderColors,
   type SliderHapticEffect,
   type SliderProps,
+  type VerticalSliderProps,
 } from "./basic/Slider";
 export {
   SmallTitle,
@@ -278,6 +315,7 @@ export {
   type SnackbarData,
   type SnackbarDuration,
   type SnackbarHostState,
+  type SnackbarOptions,
   type SnackbarProps,
   type SnackbarResult,
 } from "./basic/Snackbar";
@@ -343,7 +381,19 @@ export {
   ArrowPreference,
   ArrowPreferenceDefaults,
   type ArrowPreferenceProps,
+  type EndActionColors,
 } from "./preference/ArrowPreference";
+export {
+  DropdownEntriesContent,
+  OverlayDropdownDialog,
+  OverlayDropdownPopup,
+  WindowDropdownDialog,
+  WindowDropdownPopup,
+  type DropdownEntriesContentProps,
+  type OverlayDropdownDialogProps,
+  type OverlayDropdownPopupProps,
+} from "./preference/DropdownPopup";
+export { StartActionSlot, type StartActionSlotProps } from "./preference/StartActionSlot";
 export {
   CheckboxLocation,
   CheckboxPreference,
@@ -396,16 +446,30 @@ export {
   GlassBottomSheetDefaults,
   type GlassBottomSheetProps,
 } from "./glass/GlassBottomSheet";
-export { GlassCard, GlassCardDefaults, type GlassCardProps } from "./glass/GlassCard";
+export {
+  GlassBottomSheetSurface,
+  type GlassBottomSheetSurfaceProps,
+} from "./glass/GlassBottomSheetSurface";
+export {
+  GlassCard,
+  GlassCardDefaults,
+  GlassSheetOpaqueCardsContext,
+  type GlassCardProps,
+} from "./glass/GlassCard";
 export {
   GlassDialog,
   GlassDialogButton,
   GlassDialogButtonDefaults,
   GlassDialogButtonRole,
   GlassDialogDefaults,
+  type GlassDialogButtonColors,
   type GlassDialogButtonProps,
   type GlassDialogProps,
 } from "./glass/GlassDialog";
+export {
+  GlassDialogSurface,
+  type GlassDialogSurfaceProps,
+} from "./glass/GlassDialogSurface";
 export {
   GlassDropdownPopup,
   GlassIconDropdownMenu,
@@ -413,6 +477,7 @@ export {
   GlassPopupItem,
   type GlassDropdownItem,
   type GlassDropdownPopupProps,
+  type GlassIconDropdownMenuProps,
   type GlassPopupItemProps,
 } from "./glass/GlassDropdownPopup";
 export {
@@ -438,6 +503,14 @@ export {
   type GlassNavigationBarProps,
 } from "./glass/GlassNavigationBar";
 export {
+  GlassNavigationBarLayout,
+  type GlassNavigationBarLayoutProps,
+} from "./glass/GlassNavigationBarLayout";
+export {
+  GlassNavigationIndicator,
+  type GlassNavigationIndicatorProps,
+} from "./glass/GlassNavigationIndicator";
+export {
   GlassNavigationRail,
   GlassNavigationRailDefaults,
   GlassNavigationRailItem,
@@ -448,6 +521,7 @@ export {
   type GlassNavigationRailState,
 } from "./glass/GlassNavigationRail";
 export {
+  GlassArcPopup,
   GlassPopup,
   GlassPopupDefaults,
   GlassSecondaryPopup,
@@ -456,8 +530,20 @@ export {
   type GlassSecondaryPopupProps,
 } from "./glass/GlassPopup";
 export {
+  GlassPopupSurface,
+  type GlassPopupSizing,
+  type GlassPopupSurfaceProps,
+  type GlassPopupVisuals,
+} from "./glass/GlassPopupSurface";
+export {
+  rememberGlassPopupAnchor,
+  useGlassPopupAnchor,
+  type GlassPopupAnchor,
+} from "./glass/GlassTransformPopup";
+export {
   GlassSearchOverlay,
   GlassSearchOverlayDefaults,
+  useGlassSearchBarTransition,
   type GlassSearchOverlayProps,
 } from "./glass/GlassSearchOverlay";
 export { GlassPanel, GlassSurface, type GlassSurfaceProps } from "./glass/GlassSurface";
@@ -482,19 +568,69 @@ export {
 } from "./glass/GlassTopAppBar";
 
 // Material (miuix-material)
-export { EdgeStrokeBox, type EdgeStrokeBoxProps } from "./material/EdgeStroke";
 export {
   EdgePeak,
+  EdgeStrokeBox,
+  EdgeStrokeOverlay,
   EdgeStrokes,
-  GlassDefaults,
   GlassEdgeStrokes,
+  GlassRimOverlay,
+  resolveEdgeStrokeCss,
+  type EdgeLightSource,
+  type EdgeStroke,
+  type EdgeStrokeBoxProps,
+  type EdgeStrokeOverlayProps,
+  type GlassRimOverlayProps,
+} from "./material/EdgeStroke";
+export {
+  DeviceTilt,
+  rememberDeviceTilt,
+  useDeviceTilt,
+} from "./material/DeviceTilt";
+export {
+  GlassDefaults,
   GlassMaterials,
+  GlassShadowsCss,
   isRenderEffectSupported,
   isRuntimeShaderSupported,
+  resolveGlassEdgeStroke,
+  resolveGlassMaterialStyle,
+  scaleGlassShadow,
+  withUnderlayBlur,
+  type GlassColorBlendMode,
+  type GlassColorLayer,
+  type GlassDefaultPreset,
+  type GlassMaterial,
   type GlassMaterialSpec,
   type GlassMaterialVariant,
+  type ResolvedGlassMaterialStyle,
+  type ResolveGlassMaterialOptions,
 } from "./material/GlassMaterials";
-export { GlassShadows, type GlassShadow } from "./material/GlassShadow";
+export {
+  createGlassShape,
+  GlassShape,
+  type GlassShapeCorners,
+} from "./material/GlassShape";
+export {
+  GlassStyles,
+  type GlassStylePresetName,
+} from "./material/GlassStyles";
+export {
+  rememberTiltLight,
+  rememberTiltLightState,
+  useTiltLight,
+  withTilt,
+} from "./material/TiltLight";
+export {
+  supportsSvgBackdropFilter,
+  type GlassBlendMode,
+  type GlassColorLayerDef,
+} from "./material/GlassSvgFilters";
+export {
+  GlassShadows,
+  glassShadowToCss,
+  type GlassShadow,
+} from "./material/GlassShadow";
 export {
   type GlassBackground,
   type GlassBlend,
@@ -509,42 +645,138 @@ export {
 
 // Blur (miuix-blur)
 export {
+  BLUR_RADIUS_TO_SIGMA,
+  BlurDefaults,
   BlurSurface,
+  isBlurSupported,
+  MAX_BLEND_LAYERS,
   ProgressiveBlur,
+  ProgressiveBlurPresets,
   type BlendColorEntry,
   type BlurBlendMode,
   type BlurColors,
   type BlurSurfaceProps,
+  type ProgressiveBlurDirection,
   type ProgressiveBlurProps,
+  type ProgressiveBlurSpec,
 } from "./blur/Backdrop";
+export {
+  ensureBlurSvgFilter,
+  type BlurFilterLayer,
+  type BlurSvgFilterOptions,
+} from "./blur/BlurSvgFilters";
 
 // Squircle (miuix-squircle)
 export {
+  AbsoluteSquircleBackground,
+  AbsoluteSquircleClip,
+  AbsoluteSquircleSurface,
   addSquircleRect,
+  addSquircleRectToContext,
+  createSquircleRectSvgPath,
   createSquircleSvgPath,
   isSquircleEnabled,
+  SquircleBackground,
+  SquircleBorder,
+  SquircleClip,
   SquircleDefaults,
+  SquircleEnabledContext,
   SquircleProvider,
   SquircleSurface,
+  useSquircleClip,
   useSquircleEnabled,
+  useSquircleGeometry,
+  type SquircleBackgroundProps,
+  type SquircleBorderProps,
+  type SquircleCornerProps,
   type SquircleSurfaceProps,
 } from "./squircle/SquircleSurface";
+export {
+  resolveLogicalCorners,
+  sanitizeCornerPx,
+  sanitizeExtension,
+  smoothingForScale,
+  type SquircleCorner,
+  type SquircleLogicalRadii,
+  type SquirclePhysicalRadii,
+  type SquircleRadii,
+} from "./squircle/SquirclePath";
+export {
+  type SquircleClipResult,
+  type SquircleGeometryResult,
+  type UseSquircleGeometryOptions,
+} from "./squircle/useSquircle";
 
 // Navigation (miuix-nav)
 export {
+  aospCloseAlpha,
+  aospOpenAlpha,
+  fastOutExtraSlowIn,
+  getNavTransitionSourceRect,
+  LocalNavTransitionScope,
+  measureNavAnchor,
   NavDisplay,
+  navExpandFraction,
+  navExpandProgress,
+  navSettleEasing,
   NavTransitions,
+  registerNavTransitionSource,
   rememberNavBackStack,
+  resolveEffectiveZoom,
   useNavController,
+  useNavTransitionScope,
+  useNavTransitionSource,
+  type NavAnchorRect,
+  type NavChange,
   type NavController,
+  type NavCornerClipMode,
   type NavDisplayProps,
+  type NavEntry,
+  type NavRole,
+  type NavSwipeDirection,
   type NavTransitionPreset,
+  type NavTransitionScopeValue,
 } from "./nav/NavController";
 
 // Window (miuix-window)
 export {
+  CaptionButtonsAlign,
+  defaultCaptionBarHeight,
+  DesktopDialogWindow,
   DesktopWindow,
+  isWindowBackgroundSupported,
+  MiuixCaptionBar,
+  MiuixCaptionButton,
+  MiuixCaptionButtonClose,
+  MiuixCaptionButtonMaximize,
+  MiuixCaptionButtonMinimize,
+  MiuixCaptionButtonWidth,
+  MiuixDialogWindow,
+  MiuixWindowBackgroundType,
+  MiuixWindowInfoContext,
+  MiuixWindowPropertiesContext,
+  MiuixWindowPropertiesDefaults,
+  useMiuixWindowInfo,
+  useMiuixWindowProperties,
+  useWindowComponentFrame,
+  useWindowControlsOverlay,
+  useWindowState,
   WindowCaptionBar,
+  WindowComponentFrameContext,
+  WindowDraggableArea,
+  WindowResizeEdge,
+  WindowStateContext,
   type DesktopWindowProps,
+  type MiuixCaptionBarProps,
+  type MiuixCaptionButtonProps,
+  type MiuixDialogWindowProps,
+  type MiuixWindowBackgroundType as MiuixWindowBackgroundTypeName,
+  type MiuixWindowInfo,
+  type MiuixWindowPlatform,
+  type MiuixWindowProperties,
   type WindowCaptionBarProps,
+  type WindowComponentFrame,
+  type WindowControlsOverlayRect,
+  type WindowDraggableAreaProps,
+  type WindowStateValue,
 } from "./window/WindowChrome";

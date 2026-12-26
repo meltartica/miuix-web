@@ -4,6 +4,10 @@
   "description": "React + Tailwind CSS port of compose-miuix-ui/miuix for Next.js, Vite, Remix, and all React frameworks.",
   "license": "Apache-2.0",
   "type": "module",
+  "sideEffects": [
+    "./dist/styles.css",
+    "**/*.css"
+  ],
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -12,6 +16,21 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js",
       "require": "./dist/index.cjs"
+    },
+    "./icons": {
+      "types": "./dist/icons/index.d.ts",
+      "import": "./dist/icons/index.js",
+      "require": "./dist/icons/index.cjs"
+    },
+    "./icons/all": {
+      "types": "./dist/icons/all.d.ts",
+      "import": "./dist/icons/all.js",
+      "require": "./dist/icons/all.cjs"
+    },
+    "./icons/*": {
+      "types": "./dist/icons/symbols/*.d.ts",
+      "import": "./dist/icons/symbols/*.js",
+      "require": "./dist/icons/symbols/*.cjs"
     },
     "./styles.css": "./dist/styles.css"
   },
@@ -33,6 +52,7 @@
     "react-dom": ">=18.0.0"
   },
   "devDependencies": {
+    "@material/material-color-utilities": "^0.4.0",
     "@tailwindcss/cli": "^4.1.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
