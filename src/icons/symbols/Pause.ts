@@ -1,0 +1,2 @@
+import type { VariableSymbol } from "../symbolDecoder";
+export const Pause: VariableSymbol = {"name":"Pause","category":"Core","encodedData":"<.%ix3!,|4F<y.[!q6]P&!,!=r!!t8Yb%P@!Y!9j*!>!Qf&~1PEQ&!A!VT!!x,og&~'!0J#P4,QbOR+!>#h'ZND#P,@<7#{.5bzTF<#P,~MM/SQ?pRq:)-2L&ZGT.Fv-H{6kU@W[`%a+?h+#j+2j-80:tVrYJs|'J!T]O%74gRv8eyl_2?^PF(g&Q)]GIE>(8Mq]>:p.dQ)43W|.,bpG[;z32TeSx?LT/ElGW3F)XmTS#@#]d+<hS+,k~UqK@#B]L+lg@4p1R<j4SQ1]?'R^?;/1l94"};

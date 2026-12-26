@@ -1,0 +1,2 @@
+import type { VariableSymbol } from "../symbolDecoder";
+export const Prohibit: VariableSymbol = {"name":"Prohibit","category":"Content","encodedData":"w3}!k*:F!/ES^f!df6^K!!8#1IiDUgM!t#P,?p!!M%Xu`/{1OW1_b~)%<-2gRgmr@!,%!!2!NsYu3~'#F+%M7h&!=M!!F+yLHexaR!7h&!-M-fxaR!,%S-hx!!C%?PO%1168>8Ct[N&0cs!!C%ko-foD{~h&z59b#!{sq7<pSgn/is#&A!@#W-KP|S(#3N0m(B-tf-myIE32huR9I.rhX*K8f%m8wDt&(P!!+j?YkmX!.fb~?U<MRgE&UcUE,~APCS7,`!HuO2OP4(PLOb8^0IB~33)wZF18yr&~!(Y?9#2!8Hk>_@)tE-~vw.32,pSgq6+ta(X1`[f.opvi1!&KlS`-@#U-"};

@@ -1,0 +1,2 @@
+import type { VariableSymbol } from "../symbolDecoder";
+export const NaturalGasSensorCategory: VariableSymbol = {"name":"NaturalGasSensorCategory","category":"Content","encodedData":"0?d&#S&VI)Hx`9x!l%7K6{Yu!<W@A~E=e6J];!{%(!1!`!;%s&C6/7-lsDLsj'<i*F`;G:_J.R]o''g]Kt'*tr2PD1?.]!6{&!cF`p*.TqQ9pDT!N-)!Bl5MA.BOxaJ&J0&4MPElwD:#M(uy!!/(l;h=sD8~S#^EF*va_gr+8&}g<=Do|_i/SsN*6Yx?5Rsm#Yzk_.n#07IjG70m%PD.,#l+Hj_:83CbeSr=T]8-#v.kw?[)`XAt&s5,Gm/h<'Q!ei~5Mx5PX#6FS3`+oU{h_:L*oJIjy:.4?%M5L#W-DmS;R2R.e!m#x+XTCCLP3&51Wh'*vUM%B5j~v=4Fj[O%wRB:H*vd,iv,RP!"};

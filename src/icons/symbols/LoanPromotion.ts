@@ -1,0 +1,2 @@
+import type { VariableSymbol } from "../symbolDecoder";
+export const LoanPromotion: VariableSymbol = {"name":"LoanPromotion","category":"Content","encodedData":"'~d!x:]4!,O'S(LyK+WgK!a%jrK!q,zaK!a%B8[;>5-!l;#!B8K;O2sDA#WG7!XTkDgg`%D8K;d6-!/po%q9%=4VP`iD)P(*p#cFT`|A8!Y3zAO={?cUNPDf^1.2bM8!|~Fj(iW3CMdgr*_4|Q:!Uh;+JT{FY4`U9#o=R.(~gN:sf&v],0P+}jSlT>PViZ,wosR22)7R&4phH*?_0]a4I4dQ4!&]HT51T#@]T+a;A;=1S9U0d)FSE!vKEST<nQ&0MMs&GCRs=(:_?h]'.e[;z,FyxWVQGt%"};

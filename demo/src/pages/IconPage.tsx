@@ -1,8 +1,8 @@
 import React, { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { MiuixIcons } from "miuix-web/icons/all";
 import {
   Card,
   GlassDialog,
-  MiuixIcons,
   SearchBar,
   Slider,
   SmallTitle,
@@ -74,19 +74,10 @@ export function IconPage({
   const allSymbols = useMemo(() => {
     const seen = new Set<string>();
     const list: VariableSymbol[] = [];
-    for (const [key, val] of Object.entries(MiuixIcons)) {
-      if (key === "Heavy") continue;
+    for (const val of Object.values(MiuixIcons)) {
       if (isVariableSymbol(val) && !seen.has(val.name)) {
         seen.add(val.name);
         list.push(val);
-      }
-    }
-    if (MiuixIcons.Heavy) {
-      for (const val of Object.values(MiuixIcons.Heavy)) {
-        if (isVariableSymbol(val) && !seen.has(val.name)) {
-          seen.add(val.name);
-          list.push(val);
-        }
       }
     }
     return list;
@@ -128,10 +119,10 @@ export function IconPage({
   };
 
   return (
-    <div ref={containerRef} className="pt-1 pb-3">
+    <div ref={containerRef} className="pt-3">
       {/* Inline SearchBar (only when TopAppBar style is Original) */}
       {showInlineSearch ? (
-        <div className="mt-2 mb-3">
+        <div className="mb-3">
           <SearchBar
             query={internalQuery}
             onQueryChange={setInternalQuery}
@@ -141,7 +132,7 @@ export function IconPage({
       ) : null}
 
       {/* Variable Weight (wght) control card */}
-      <Card className="mx-3 mb-1 p-4">
+      <Card className="mx-3 p-4">
         <div className="flex items-center justify-between">
           <Text
             text="Variable Weight (wght)"
@@ -183,11 +174,7 @@ export function IconPage({
         show={selectedSymbol !== null}
         title={selectedSymbol?.name ?? ""}
         onDismissRequest={() => setSelectedSymbol(null)}
-        dismissText="Copy"
-        onDismiss={() => {
-          if (selectedSymbol) copyIconName(selectedSymbol.name);
-        }}
-        confirmText="Close"
+        dismissText="Close"
       >
         {selectedSymbol ? (
           <div className="w-full pt-2 pb-3 flex flex-col items-center">
@@ -195,6 +182,7 @@ export function IconPage({
               symbol={selectedSymbol}
               weight={dialogWeight}
               size={56}
+              squareBox
               tint={selectedSymbol.defaultColor ? undefined : "var(--miuix-on-background)"}
             />
             <Text
@@ -223,6 +211,7 @@ export function IconPage({
                     symbol={selectedSymbol}
                     weight={preset.value}
                     size={28}
+                    squareBox
                     tint={selectedSymbol.defaultColor ? undefined : "var(--miuix-on-background)"}
                   />
                   <Text
@@ -261,7 +250,7 @@ const VisibleIconSection = React.memo(function VisibleIconSection({
   onCopy: (name: string) => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  const [visible, setVisible] = useState(title === "#" || title === "A");
+  const [visible, setVisible] = useState(false);
 
   useEffect(() => {
     const el = ref.current;
@@ -272,17 +261,17 @@ const VisibleIconSection = React.memo(function VisibleIconSection({
     const io = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
-          setVisible(entry.isIntersecting);
+          setVisible(entry.isIntersecting && entry.intersectionRatio > 0);
         }
       },
-      { rootMargin: "450px 0px" },
+      { rootMargin: "450px 0px", threshold: 0.001 },
     );
     io.observe(el);
     return () => io.disconnect();
   }, []);
 
   const rowCount = Math.ceil(items.length / columns);
-  const placeholderHeight = rowCount * 68;
+  const placeholderHeight = rowCount * 69 + (rowCount - 1) * 4;
 
   return (
     <div ref={ref} className={isLast ? "" : "mb-3"}>
@@ -291,7 +280,7 @@ const VisibleIconSection = React.memo(function VisibleIconSection({
         {visible ? (
           <div
             style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
-            className="grid"
+            className="grid gap-y-1"
           >
             {items.map((sym) => (
               <button
@@ -309,9 +298,10 @@ const VisibleIconSection = React.memo(function VisibleIconSection({
                   symbol={sym}
                   weight={weight}
                   size={28}
+                  squareBox
                   tint={sym.defaultColor ? undefined : "var(--miuix-on-background)"}
                 />
-                <span className="mt-1.5 w-full truncate text-center text-[11px] leading-[1.2] text-[var(--miuix-on-surface-variant-actions)]">
+                <span className="mt-1.5 w-full truncate text-center text-[11px] leading-[15px] text-[var(--miuix-on-surface-variant-actions)]">
                   {sym.name}
                 </span>
               </button>

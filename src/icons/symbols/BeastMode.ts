@@ -1,0 +1,2 @@
+import type { VariableSymbol } from "../symbolDecoder";
+export const BeastMode: VariableSymbol = {"name":"BeastMode","category":"Content","encodedData":"&P.%RX#l!G!5W@CV~3%PD)2J~Ee6wgD)#P#Pv#%~AQm*[x6#c)Z:j7Aj#is'h=zQ08,#<(*_8!<(1S9Q#w1Pp!COtD'~D)2J^Ee6wg`(^U#Pv#jr^%]26sJ%F05%TL^U`Rh,PXs&>ME%0,/?N!{.(yM%#pnga#_g1#x1D#mX1mB:g)sX(m}TE?zPwQM16@_XR<I'Ji91A'_E-*f[''GJiDv&74``3FD?'PD%~5P`I<ZEd)Y<.k(Dom#SR<]#9-#BW:21|9_%(BvPS#,#]XZnSx;Q,-)%C6c<m>DM-hZ'H_mig/1KQ)NX]g]#^TpGs8k?6UVLObjZp/+st%G42o5aTJNQBS}TuE,,nl8MU9U&XJ{g1%S1%=h==h}+,wqDC(+,flN:sLd3GC#"};

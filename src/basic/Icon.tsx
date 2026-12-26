@@ -17,7 +17,7 @@ export interface IconProps {
 export function Icon({
   symbol,
   size = 24,
-  weight = SymbolWeights.Regular,
+  weight = symbol?.defaultWeight ?? SymbolWeights.Regular,
   tint = "currentColor",
   contentDescription,
   className,

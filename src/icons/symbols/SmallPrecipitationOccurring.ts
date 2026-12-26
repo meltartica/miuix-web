@@ -1,0 +1,2 @@
+import type { VariableSymbol } from "../symbolDecoder";
+export const SmallPrecipitationOccurring: VariableSymbol = {"name":"SmallPrecipitationOccurring","category":"Content","encodedData":"e6,;tR'/u?].>!tQq&8X%~K%iD_!Z%,D,yCj3~_!FJ*!UMXGX9_!0'#P_!Gx@.{!Y)-90m}of@6#wV?P>w*kG#8-p`0,,!UE!!A2BA9:L*)n7'H(EU0?XcH#F,?`=p%PT!)1*Pz!H)i4]ikrR&y6oczT,bVgv&%7^%N2<Ps&zAogH*euQ9!(Sb2VwY?[?(Aj1j2?&PX-IBUv9A^J^S)GPy-Q%AM1!<pX/=(`Z@>QHBJRp#7'E~T!@<oD8Tu3iD6:bUORF.Z:b)21P#{.i(TS[GY9q%>Prj@<?[.%zA-Q@/Zu`kT)hQu0n/&^a4_?`~0*wmm(}Y(#/1r9D!^#LfT001o!YvI=uj#"};

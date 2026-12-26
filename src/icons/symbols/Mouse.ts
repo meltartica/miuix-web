@@ -1,0 +1,2 @@
+import type { VariableSymbol } from "../symbolDecoder";
+export const Mouse: VariableSymbol = {"name":"Mouse","category":"Content","encodedData":"_(Y#x3A/#Y{AGP9(:+HLk_JxQ!Yb&!YI#!}'gJttorRPb%m8!!b%!!R!B#)-+K#!L,%~/';[APX%(D'xTg`9>#jrt<<[e#e05MJ!#0h<K&9A/?&P>_Rg'!z)%~H*aX#P(!-W`/63IJUP^&R:A)p6a#D0%4,SeB8m;Qb+9^v-7B:&%=pb8^[2&Er#|mk&P)X]U-]xq<i=nDW~Y,IpHhO)4cBVgGHi.2!B(h7%n??R4!Ts1)e@40N2qDN~2%sg(#,!%)d&71O/rYsr7;l7/pqhj;bKvV%>x;B6`+7kW@[[%"};

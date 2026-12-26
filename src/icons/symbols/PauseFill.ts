@@ -1,0 +1,2 @@
+import type { VariableSymbol } from "../symbolDecoder";
+export const PauseFill: VariableSymbol = {"name":"PauseFill","category":"Content","encodedData":"'~d!tF!5QBh%{Fp'%Gt3=!sFFJd,gkiDP'LXLleGQ9=!WG#Pt,0m#PP'W;+lSJ.#am!!.#bY>!.#cF)!/Qd,=!8,!!0!/h&~)!!5Ot=(y9J&R>[K,_W9D!=#z9M%?.z9&k2?]ssVuY.sE(>7:j%(t~J&:,uP'W>[d!(W>[D#G6^Mjh/(hQ&*T<u0,8{r;&`Ljb6S8;Du(0NSc>PL=b*WN[j~4&Y[bQH)=)k>9MsPt){YRsi00pdgn/(FG-4Zu0.85!"};

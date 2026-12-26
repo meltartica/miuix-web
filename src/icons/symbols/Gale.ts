@@ -1,0 +1,2 @@
+import type { VariableSymbol } from "../symbolDecoder";
+export const Gale: VariableSymbol = {"name":"Gale","category":"Content","encodedData":"+1'ROX0G#cvDi9/(3kR94!nNQ9|:OE&~6!;!w:'!.!8D!!N+)~H!Z!S+}P&!,!LH%~n1=)*Qu)Z6[|RXf9x8ua%Pu)iDQ2/sePc%#,?//!]#,y!!|K<TE(a4A)oxFR7,(y=U;.^E&*_[?'XS5?cR^[T<@;O~N=kBvb-+ydUh@+uq~vN#3&l9h(isw*Ec_s&/F)nPS7-nTS&4T]M%81l9|:WER)+WK[w&VM#i,1X.`%d2rQj1g?[&i;3)'SK8Duz4?mAQ'//KCV(PLP)*^[^%gIAbmQ14`;22OMniI5t[X'A?&:&"};

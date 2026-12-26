@@ -8,6 +8,12 @@ export const SymbolWeights = {
   Max: 700,
 } as const;
 
+export const SymbolCategories = {
+  Core: "Core",
+  Content: "Content",
+  Layout: "Layout",
+} as const;
+
 export type SymbolCategory = "Core" | "Content" | "Layout";
 
 export interface VariableSymbol {
@@ -25,16 +31,36 @@ export interface VariableSymbol {
   readonly maxWeight?: number;
 }
 
-const DEFAULT_ASCENT = 1040;
-const DEFAULT_DESCENT = -290;
-const DEFAULT_EM_HEIGHT = DEFAULT_ASCENT - DEFAULT_DESCENT; // 1330
+export const DEFAULT_ASCENT = 1040;
+export const DEFAULT_DESCENT = -290;
+export const DEFAULT_EM_HEIGHT = DEFAULT_ASCENT - DEFAULT_DESCENT; // 1330
+
+export function emHeight(symbol: VariableSymbol): number {
+  const ascent = symbol.ascent ?? DEFAULT_ASCENT;
+  const descent = symbol.descent ?? DEFAULT_DESCENT;
+  return ascent - descent;
+}
+
+export function widthRatio(symbol: VariableSymbol): number {
+  const em = emHeight(symbol);
+  if (em <= 0) return 1;
+  return advanceWidthAt(symbol, symbol.defaultWeight ?? SymbolWeights.Regular) / em;
+}
 
 const BASE91_ALPHABET =
   "!#%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[]^_`abcdefghijklmnopqrstuvwxyz{|}~";
 
-const BASE91_DECODE_TABLE = new Int16Array(128).fill(-1);
-for (let i = 0; i < BASE91_ALPHABET.length; i++) {
-  BASE91_DECODE_TABLE[BASE91_ALPHABET.charCodeAt(i)] = i;
+// Lazily initialized to avoid top-level imperative loop side effects during tree-shaking.
+let cachedDecodeTable: Int16Array | null = null;
+
+function getBase91DecodeTable(): Int16Array {
+  if (cachedDecodeTable) return cachedDecodeTable;
+  const table = new Int16Array(128).fill(-1);
+  for (let i = 0; i < BASE91_ALPHABET.length; i++) {
+    table[BASE91_ALPHABET.charCodeAt(i)] = i;
+  }
+  cachedDecodeTable = table;
+  return table;
 }
 
 interface SymbolOutline {
@@ -47,6 +73,7 @@ interface SymbolOutline {
 const outlineCache = new WeakMap<VariableSymbol, SymbolOutline>();
 
 function decodeBase91(encoded: string): Uint8Array {
+  const table = getBase91DecodeTable();
   const out = new Uint8Array(((encoded.length * 14) >> 4) + 4);
   let outPos = 0;
   let v = -1;
@@ -56,7 +83,7 @@ function decodeBase91(encoded: string): Uint8Array {
   for (let i = 0; i < encoded.length; i++) {
     const code = encoded.charCodeAt(i);
     if (code >= 128) continue;
-    const d = BASE91_DECODE_TABLE[code];
+    const d = table[code];
     if (d === -1) continue;
     if (v < 0) {
       v = d;
@@ -109,7 +136,8 @@ function decodeSymbolOutline(encoded: string): SymbolOutline {
   }
 
   const onCurveLen = (pointCount + 7) >>> 3;
-  const onCurveBits = bytes.subarray(pos, pos + onCurveLen);
+  // Use slice() instead of subarray() so the full decoded buffer can be garbage-collected.
+  const onCurveBits = bytes.slice(pos, pos + onCurveLen);
   pos += onCurveLen;
 
   const coords = new Int16Array(pointCount * 6);
@@ -146,25 +174,25 @@ function getOutline(symbol: VariableSymbol): SymbolOutline {
 }
 
 export function advanceWidthAt(symbol: VariableSymbol, weight: number): number {
-  const minW = symbol.minWeight ?? SymbolWeights.Min;
-  const defW = symbol.defaultWeight ?? SymbolWeights.Regular;
-  const maxW = symbol.maxWeight ?? SymbolWeights.Max;
-  const advW = symbol.advanceWidth ?? DEFAULT_EM_HEIGHT;
-  const dMin = symbol.advanceWidthDeltaMin ?? 0;
+  const advanceWidth = symbol.advanceWidth ?? DEFAULT_EM_HEIGHT;
+  const minWeight = symbol.minWeight ?? SymbolWeights.Min;
+  const defaultWeight = symbol.defaultWeight ?? SymbolWeights.Regular;
+  const maxWeight = symbol.maxWeight ?? SymbolWeights.Max;
+  const w = Math.max(minWeight, Math.min(maxWeight, weight));
+  if (w === defaultWeight) return advanceWidth;
+  if (w < defaultWeight) {
+    const dMin = symbol.advanceWidthDeltaMin ?? 0;
+    const t = defaultWeight > minWeight ? (defaultWeight - w) / (defaultWeight - minWeight) : 0;
+    return advanceWidth + dMin * t;
+  }
   const dMax = symbol.advanceWidthDeltaMax ?? 0;
-
-  const clamped = Math.max(minW, Math.min(maxW, weight));
-  if (clamped < defW && defW > minW) {
-    return advW + dMin * ((defW - clamped) / (defW - minW));
-  }
-  if (clamped > defW && maxW > defW) {
-    return advW + dMax * ((clamped - defW) / (maxW - defW));
-  }
-  return advW;
+  const t = maxWeight > defaultWeight ? (w - defaultWeight) / (maxWeight - defaultWeight) : 0;
+  return advanceWidth + dMax * t;
 }
 
 function fmt(n: number): string {
-  return Number.isInteger(n) ? String(n) : n.toFixed(2).replace(/\.?0+$/, "");
+  const r = Math.round(n * 100) / 100;
+  return Number.isInteger(r) ? String(r) : r.toFixed(2).replace(/\.?0+$/, "");
 }
 
 export function symbolToSvgData(
@@ -172,106 +200,108 @@ export function symbolToSvgData(
   weight: number = symbol.defaultWeight ?? SymbolWeights.Regular,
 ): { d: string; width: number; height: number } {
   const outline = getOutline(symbol);
-  const { contourEnds, onCurveBits, coords, pointCount } = outline;
-
+  const { contourEnds, onCurveBits, coords } = outline;
   const ascent = symbol.ascent ?? DEFAULT_ASCENT;
   const descent = symbol.descent ?? DEFAULT_DESCENT;
-  const emHeight = Math.max(1, ascent - descent);
+  const em = ascent - descent;
+  const advW = advanceWidthAt(symbol, weight);
 
-  const minW = symbol.minWeight ?? SymbolWeights.Min;
-  const defW = symbol.defaultWeight ?? SymbolWeights.Regular;
-  const maxW = symbol.maxWeight ?? SymbolWeights.Max;
-  const clamped = Math.max(minW, Math.min(maxW, weight));
-  const advW = Math.max(1, advanceWidthAt(symbol, clamped));
+  const minWeight = symbol.minWeight ?? SymbolWeights.Min;
+  const defaultWeight = symbol.defaultWeight ?? SymbolWeights.Regular;
+  const maxWeight = symbol.maxWeight ?? SymbolWeights.Max;
+  const w = Math.max(minWeight, Math.min(maxWeight, weight));
 
-  if (pointCount === 0 || contourEnds.length === 0) {
-    return { d: "", width: advW, height: emHeight };
-  }
-
-  let deltaOffset = 2;
-  let factor = 0;
-  if (clamped < defW && defW > minW) {
+  let t = 0;
+  let deltaOffset = 0;
+  if (w < defaultWeight && defaultWeight > minWeight) {
+    t = (defaultWeight - w) / (defaultWeight - minWeight);
     deltaOffset = 2;
-    factor = (defW - clamped) / (defW - minW);
-  } else if (clamped > defW && maxW > defW) {
+  } else if (w > defaultWeight && maxWeight > defaultWeight) {
+    t = (w - defaultWeight) / (maxWeight - defaultWeight);
     deltaOffset = 4;
-    factor = (clamped - defW) / (maxW - defW);
   }
 
-  const isOnCurve = (idx: number) => ((onCurveBits[idx >>> 3] >>> (idx & 7)) & 1) !== 0;
-  const px = (i: number) => {
+  const getX = (i: number) => {
     const base = i * 6;
-    return coords[base] + coords[base + deltaOffset] * factor;
+    return coords[base] + (deltaOffset ? coords[base + deltaOffset] * t : 0);
   };
-  const py = (i: number) => {
+  const getY = (i: number) => {
     const base = i * 6;
-    return ascent - (coords[base + 1] + coords[base + deltaOffset + 1] * factor);
+    const raw = coords[base + 1] + (deltaOffset ? coords[base + deltaOffset + 1] * t : 0);
+    return ascent - raw;
   };
+  const isOnCurve = (i: number) => (onCurveBits[i >>> 3] & (1 << (i & 7))) !== 0;
 
   const parts: string[] = [];
-  let contourStart = 0;
+  let start = 0;
   for (let c = 0; c < contourEnds.length; c++) {
-    const contourEnd = contourEnds[c];
-    const len = contourEnd - contourStart + 1;
-    if (len >= 2) {
-      const startOn = isOnCurve(contourStart);
-      const endOn = isOnCurve(contourEnd);
-      let startX: number;
-      let startY: number;
-      let firstIdx: number;
-      let lastIdx: number;
-
-      if (startOn) {
-        startX = px(contourStart);
-        startY = py(contourStart);
-        firstIdx = contourStart + 1;
-        lastIdx = contourEnd;
-      } else if (endOn) {
-        startX = px(contourEnd);
-        startY = py(contourEnd);
-        firstIdx = contourStart;
-        lastIdx = contourEnd - 1;
-      } else {
-        startX = (px(contourEnd) + px(contourStart)) * 0.5;
-        startY = (py(contourEnd) + py(contourStart)) * 0.5;
-        firstIdx = contourStart;
-        lastIdx = contourEnd;
-      }
-
-      parts.push(`M${fmt(startX)} ${fmt(startY)}`);
-      let hasPendingOff = false;
-      let ctrlX = 0;
-      let ctrlY = 0;
-
-      for (let idx = firstIdx; idx <= lastIdx; idx++) {
-        const cx = px(idx);
-        const cy = py(idx);
-        if (isOnCurve(idx)) {
-          if (hasPendingOff) {
-            parts.push(`Q${fmt(ctrlX)} ${fmt(ctrlY)} ${fmt(cx)} ${fmt(cy)}`);
-            hasPendingOff = false;
-          } else {
-            parts.push(`L${fmt(cx)} ${fmt(cy)}`);
-          }
-        } else {
-          if (hasPendingOff) {
-            parts.push(
-              `Q${fmt(ctrlX)} ${fmt(ctrlY)} ${fmt((ctrlX + cx) * 0.5)} ${fmt((ctrlY + cy) * 0.5)}`,
-            );
-          }
-          ctrlX = cx;
-          ctrlY = cy;
-          hasPendingOff = true;
-        }
-      }
-
-      if (hasPendingOff) {
-        parts.push(`Q${fmt(ctrlX)} ${fmt(ctrlY)} ${fmt(startX)} ${fmt(startY)}`);
-      }
-      parts.push("Z");
+    const end = contourEnds[c];
+    const count = end - start + 1;
+    if (count < 2) {
+      start = end + 1;
+      continue;
     }
-    contourStart = contourEnd + 1;
+
+    const firstOn = isOnCurve(start);
+    const lastOn = isOnCurve(end);
+    let startX: number;
+    let startY: number;
+    let idx: number;
+
+    if (firstOn) {
+      startX = getX(start);
+      startY = getY(start);
+      idx = start + 1;
+    } else if (lastOn) {
+      startX = getX(end);
+      startY = getY(end);
+      idx = start;
+    } else {
+      startX = (getX(end) + getX(start)) * 0.5;
+      startY = (getY(end) + getY(start)) * 0.5;
+      idx = start;
+    }
+
+    parts.push(`M${fmt(startX)} ${fmt(startY)}`);
+
+    let prevOff = false;
+    let offX = 0;
+    let offY = 0;
+    const limit = !firstOn && lastOn ? end : end + 1;
+
+    while (idx < limit) {
+      const px = getX(idx);
+      const py = getY(idx);
+      if (isOnCurve(idx)) {
+        if (prevOff) {
+          parts.push(`Q${fmt(offX)} ${fmt(offY)} ${fmt(px)} ${fmt(py)}`);
+          prevOff = false;
+        } else {
+          parts.push(`L${fmt(px)} ${fmt(py)}`);
+        }
+      } else {
+        if (prevOff) {
+          const midX = (offX + px) * 0.5;
+          const midY = (offY + py) * 0.5;
+          parts.push(`Q${fmt(offX)} ${fmt(offY)} ${fmt(midX)} ${fmt(midY)}`);
+        }
+        offX = px;
+        offY = py;
+        prevOff = true;
+      }
+      idx++;
+    }
+
+    if (prevOff) {
+      parts.push(`Q${fmt(offX)} ${fmt(offY)} ${fmt(startX)} ${fmt(startY)}`);
+    }
+    parts.push("Z");
+    start = end + 1;
   }
 
-  return { d: parts.join(""), width: advW, height: emHeight };
+  return {
+    d: parts.join(""),
+    width: advW,
+    height: em,
+  };
 }
