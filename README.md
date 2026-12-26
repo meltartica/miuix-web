@@ -41,7 +41,7 @@ All modules are exported from `miuix-web` and mirror the upstream `miuix` packag
 | ------------- | ------------------------------------------------- | -------------------------------------------------------------------- |
 | `ui`          | `src/basic`, `src/theme`, `src/anim`, `src/utils` | Core UI component library, theme system, color schemes, and animations |
 | `preference`  | `src/preference`                                  | Preference components (`ArrowPreference`, `SwitchPreference`, etc.)  |
-| `icons`       | `src/icons`                                       | Built-in `MiuixIcons` and `MiuixIcons.Heavy` icon sets               |
+| `icons`       | `src/icons`                                       | 920 tree-shakeable variable symbols (`miuix-web/icons`, `/icons/*`, `/icons/all`) |
 | `material`    | `src/material`                                    | Render primitives and glass material definitions                     |
 | `blur`        | `src/blur`                                        | Backdrop blur effect primitives (`Backdrop`, `BlurDefaults`)         |
 | `squircle`    | `src/squircle`                                    | Squircle (smooth rounded corner) shapes (`SquircleSurface`)          |

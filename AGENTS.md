@@ -6,6 +6,7 @@ React + Tailwind CSS v4 port of [compose-miuix-ui/miuix](https://github.com/comp
 
 - Always compare against the upstream Kotlin reference when porting or fixing components, styles, and motion physics.
 - When porting or fixing a component, locate the right upstream `.kt` component file and recursively trace and check all of its imports and subcomponents (materials, strokes, shadows, motion specs, defaults) before implementing.
+- Port the **complete** component behavior — not just static styles or layout: include all pointer/drag gestures, press feedback/scaling, spring animations, state transitions, and related helper/subcomponents used by upstream.
 - Put library fixes inside `src/` components rather than patching around them in `demo/src/App.tsx`; keep demo usage declarative.
 - Run library build, demo typecheck, and demo build after edits before handing work off.
 
