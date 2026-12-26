@@ -4,6 +4,7 @@ export interface HorizontalPagerProps {
   pageIndex: number;
   onPageChange: (index: number) => void;
   userScrollEnabled?: boolean;
+  crossAxis?: boolean;
   overscrollEffect?: boolean;
   pages: React.ReactNode[];
   className?: string;
@@ -33,6 +34,7 @@ export function HorizontalPager({
   pageIndex,
   onPageChange,
   userScrollEnabled = true,
+  crossAxis = true,
   overscrollEffect = false,
   pages,
   className,
@@ -44,6 +46,7 @@ export function HorizontalPager({
   const stateRef = useRef({
     pageIndex,
     pageCount: pages.length,
+    crossAxis,
     userScrollEnabled,
     overscrollEffect,
     onPageChange,
@@ -51,6 +54,7 @@ export function HorizontalPager({
   stateRef.current = {
     pageIndex,
     pageCount: pages.length,
+    crossAxis,
     userScrollEnabled,
     overscrollEffect,
     onPageChange,
@@ -91,7 +95,7 @@ export function HorizontalPager({
       if (activePointerId !== null) return;
       if (
         e.target instanceof Element &&
-        e.target.closest('[role="slider"], [role="spinbutton"], input, textarea, select')
+        e.target.closest('button[role="switch"], [role="slider"], [role="spinbutton"], [data-miuix-tab-scroll], input, textarea, select')
       ) {
         return;
       }
@@ -113,15 +117,16 @@ export function HorizontalPager({
       const dy = e.clientY - startY;
 
       if (lock === "none") {
-        if (Math.hypot(dx, dy) < 10) return;
+        const cross = stateRef.current.crossAxis;
+        if ((cross ? Math.max(Math.abs(dx), Math.abs(dy)) : Math.hypot(dx, dy)) < 10) return;
         if (
-          Math.abs(dy) >= Math.abs(dx) * 0.9 ||
+          Math.abs(dy) >= Math.abs(dx) * (cross ? 1 : 0.9) ||
           canAncestorScrollHorizontally(downTarget, dx)
         ) {
           lock = "vertical";
           return;
         }
-        if (Math.abs(dx) > Math.abs(dy) * 1.25) {
+        if (Math.abs(dx) > Math.abs(dy) * (cross ? 1 : 1.25)) {
           lock = "horizontal";
           dragOriginX = e.clientX;
           track.style.transition = "none";
@@ -249,9 +254,9 @@ export function HorizontalPager({
         `relative h-dvh w-full overflow-hidden ${userScrollEnabled ? "select-none" : ""}`
       }
     >
-      <div ref={trackRef} className="flex h-full w-full will-change-transform">
+      <div ref={trackRef} className="demo-pager-track flex h-full w-full will-change-transform">
         {pages.map((page, index) => (
-          <div key={index} className="h-full w-full shrink-0 overflow-hidden">
+          <div key={index} className="h-full w-full shrink-0 overflow-hidden" data-active={index === pageIndex}>
             {page}
           </div>
         ))}

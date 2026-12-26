@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useRef, useState } from "react";
+import { useSquircleClip } from "../squircle/useSquircle";
 import { BadgedBox } from "./Badge";
 import { cn } from "../utils/cn";
 
@@ -327,6 +328,7 @@ export function FloatingNavigationBar({
   children,
 }: FloatingNavigationBarProps) {
   const effectiveMode: NavigationBarDisplayMode = !showLabel ? "IconOnly" : mode;
+  const pillSquircle = useSquircleClip<HTMLDivElement>({ cornerRadius });
   const align = position ?? horizontalAlignment;
   const justifyClass =
     align === "start"
@@ -351,33 +353,42 @@ export function FloatingNavigationBar({
       >
         <div
           style={{
-            backgroundColor: color,
-            borderRadius: cornerRadius,
-            minHeight: 52,
-            paddingLeft: FloatingNavigationBarDefaults.HorizontalPadding,
-            paddingRight: FloatingNavigationBarDefaults.HorizontalPadding,
-            gap: FloatingNavigationBarDefaults.ItemSpacing,
-            boxShadow:
+            filter:
               shadowElevation > 0
-                ? "0 4px 10px rgba(0, 0, 0, 0.2)"
+                ? "drop-shadow(0 4px 10px rgba(0, 0, 0, 0.2))"
                 : undefined,
-            border: showDivider ? "0.75px solid var(--miuix-divider-line)" : undefined,
-            ...style,
           }}
-          className={cn("pointer-events-auto flex items-center", className)}
+          className="pointer-events-auto"
         >
-          {children ??
-            items?.map((item) => (
-              <FloatingNavigationBarItem
-                key={item.id}
-                selected={item.id === selectedId}
-                onClick={() => onSelect?.(item.id)}
-                icon={item.icon}
-                label={item.label}
-                enabled={item.enabled}
-                badge={item.badge}
-              />
-            ))}
+          <div
+            ref={pillSquircle.ref}
+            style={{
+              backgroundColor: color,
+              ...pillSquircle.style,
+              minHeight: 52,
+              paddingLeft: FloatingNavigationBarDefaults.HorizontalPadding,
+              paddingRight: FloatingNavigationBarDefaults.HorizontalPadding,
+              gap: FloatingNavigationBarDefaults.ItemSpacing,
+              boxShadow: showDivider
+                ? "inset 0 0 0 0.75px var(--miuix-divider-line)"
+                : undefined,
+              ...style,
+            }}
+            className={cn("flex items-center", className)}
+          >
+            {children ??
+              items?.map((item) => (
+                <FloatingNavigationBarItem
+                  key={item.id}
+                  selected={item.id === selectedId}
+                  onClick={() => onSelect?.(item.id)}
+                  icon={item.icon}
+                  label={item.label}
+                  enabled={item.enabled}
+                  badge={item.badge}
+                />
+              ))}
+          </div>
         </div>
       </nav>
     </NavigationBarModeContext.Provider>

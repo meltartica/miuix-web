@@ -59,6 +59,8 @@ export interface ScaffoldProps {
   containerColor?: string;
   showScrollBar?: boolean;
   enableOverScroll?: boolean;
+  /** Drag container content with the primary mouse button and coast on release. */
+  enableMouseDrag?: boolean;
   enableScrollEndHaptic?: boolean;
   scrollMode?: "window" | "container";
   contentWindowInsets?: WindowInsets;
@@ -101,6 +103,7 @@ export function Scaffold({
   containerColor = "var(--miuix-surface)",
   showScrollBar = true,
   enableOverScroll = true,
+  enableMouseDrag = false,
   enableScrollEndHaptic = true,
   scrollMode = "window",
   contentWindowInsets,
@@ -122,7 +125,7 @@ export function Scaffold({
       if (topBar) {
         const headerEl = rootRef.current?.querySelector("header");
         if (headerEl) {
-          setTopBarHeight(Math.round(headerEl.getBoundingClientRect().height));
+          setTopBarHeight(headerEl.offsetHeight);
         }
       } else {
         setTopBarHeight(0);
@@ -132,8 +135,8 @@ export function Scaffold({
         const barEl = bottomBarWrapRef.current?.firstElementChild as HTMLElement | null;
         if (barEl) {
           const rect = barEl.getBoundingClientRect();
-          const occupied = Math.max(0, Math.round(window.innerHeight - rect.top));
-          setBottomBarHeight(occupied || Math.round(rect.height));
+          const zoom = rect.height / barEl.offsetHeight || 1;
+          setBottomBarHeight(Math.max(barEl.offsetHeight, Math.round((window.innerHeight - rect.top) / zoom)));
         } else {
           setBottomBarHeight(56);
         }
@@ -157,7 +160,7 @@ export function Scaffold({
   }, [topBar, bottomBar]);
 
   useEffect(() => {
-    if (!enableOverScroll || typeof window === "undefined") return;
+    if ((!enableOverScroll && !(enableMouseDrag && scrollMode === "container")) || typeof window === "undefined") return;
     const scrollEl = scrollMode === "container" ? scrollContainerRef.current : null;
     if (scrollMode === "container" && !scrollEl) return;
 
@@ -230,7 +233,7 @@ export function Scaffold({
     };
 
     const applyDrag = (delta: number) => {
-      const range = window.innerHeight || 800;
+      const range = scrollEl?.clientHeight || window.innerHeight || 800;
       if (delta === 0 || range === 0) return;
       rawTouch = Math.max(-range, Math.min(range, rawTouch + delta));
       const normalized = Math.min(Math.abs(rawTouch) / range, 1);
@@ -239,7 +242,7 @@ export function Scaffold({
     };
 
     const syncRawFromOffset = () => {
-      const range = window.innerHeight || 800;
+      const range = scrollEl?.clientHeight || window.innerHeight || 800;
       rawTouch = Math.sign(offset) * obtainTouchDistance(offset, range);
     };
 
@@ -267,12 +270,13 @@ export function Scaffold({
       target instanceof Element &&
       Boolean(
         target.closest(
-          '[role="slider"], [role="spinbutton"], [data-miuix-pager-dragging="true"], input, textarea, select',
+          '[role="slider"], [role="spinbutton"], [role="tablist"], [data-miuix-pager-dragging="true"], input, textarea, select',
         ),
       );
 
     const onWheel = (e: WheelEvent) => {
-      if (isInteractiveDragTarget(e.target)) return;
+      stopFling();
+      if (!enableOverScroll || e.defaultPrevented || isInteractiveDragTarget(e.target)) return;
       if (e.ctrlKey || Math.abs(e.deltaY) < 0.5) return;
       const { atTop, atBottom } = getScrollEdges();
       const pullingTop =
@@ -284,7 +288,9 @@ export function Scaffold({
           syncRawFromOffset();
           stopSpring();
         }
-        applyDrag(-e.deltaY);
+        if (e.cancelable) e.preventDefault();
+        const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? (scrollEl?.clientHeight || window.innerHeight) : 1;
+        applyDrag(-e.deltaY * unit);
         if (!atBottom && offset < 0) {
           offset = 0;
           rawTouch = 0;
@@ -300,6 +306,8 @@ export function Scaffold({
     };
 
     const onTouchStart = (e: TouchEvent) => {
+      stopFling();
+      if (!enableOverScroll) return;
       if (isInteractiveDragTarget(e.target)) return;
       lastTouchY = e.touches[0]?.clientY ?? null;
       if (rafId !== null) {
@@ -320,7 +328,7 @@ export function Scaffold({
     };
 
     const onTouchMove = (e: TouchEvent) => {
-      if (lastTouchY === null) return;
+      if (lastTouchY === null || e.defaultPrevented || e.touches.length !== 1) return;
       if (isInteractiveDragTarget(e.target)) {
         lastTouchY = null;
         if (Math.abs(offset) > 0.75) startSpring();
@@ -337,6 +345,7 @@ export function Scaffold({
         (atTop && (dy > 0 || offset > 0) && !isInsidePullToRefresh(e.target)) ||
         (atBottom && (dy < 0 || offset < 0))
       ) {
+        if (e.cancelable) e.preventDefault();
         applyDrag(dy);
         if (!atBottom && offset < 0) {
           offset = 0;
@@ -357,69 +366,121 @@ export function Scaffold({
       }
     };
 
-    let lastMouseY: number | null = null;
+    const dragHost = enableMouseDrag ? scrollEl : null;
+    let mouse: { id: number; x: number; y: number; time: number; speed: number; active: boolean; refresh: boolean } | null = null;
+    let fling: number | undefined;
+    let remainder = 0;
+    function stopFling() {
+      if (fling !== undefined) cancelAnimationFrame(fling);
+      fling = undefined;
+    }
+
+    // Consume movement in the scroll range first. Only the remainder stretches the page.
+    const moveContent = (dy: number) => {
+      if (rawTouch && rawTouch * dy < 0) {
+        const unwind = Math.sign(dy) * Math.min(Math.abs(rawTouch), Math.abs(dy));
+        applyDrag(unwind);
+        dy -= unwind;
+      }
+      if (dragHost && !rawTouch) {
+        // Keep subpixel motion when the browser rounds scrollTop to device pixels.
+        dy += remainder;
+        const before = dragHost.scrollTop;
+        const next = Math.max(0, Math.min(before - dy, dragHost.scrollHeight - dragHost.clientHeight));
+        dragHost.scrollTop = next;
+        remainder = dragHost.scrollTop - next;
+        dy -= before - next;
+      }
+      const { maxScroll, atTop, atBottom } = getScrollEdges();
+      maybeHapticOnEdge(maxScroll, atTop, atBottom);
+      if (enableOverScroll && ((atTop && dy > 0) || (atBottom && dy < 0))) applyDrag(dy);
+      return Math.abs(dy) > 0.01;
+    };
+
     const onPointerDown = (e: PointerEvent) => {
-      if (e.pointerType !== "mouse" || e.button !== 0) return;
-      if (isInteractiveDragTarget(e.target)) {
-        return;
-      }
-      lastMouseY = e.clientY;
-      if (rafId !== null) {
-        syncRawFromOffset();
-        stopSpring();
-      }
+      stopFling();
+      if (e.pointerType !== "mouse" || e.button !== 0 || !e.isPrimary || !(e.target instanceof Element)) return;
+      if (isInteractiveDragTarget(e.target) || e.target.closest('[contenteditable="true"], button[role="switch"], [data-miuix-tab-scroll]')) return;
+      if (scrollEl && e.target.closest('[data-miuix-scroll-container="true"]') !== scrollEl) return;
+      remainder = 0;
+      mouse = { id: e.pointerId, x: e.clientX, y: e.clientY, time: e.timeStamp, speed: 0, active: false, refresh: isInsidePullToRefresh(e.target) };
     };
 
     const onPointerMove = (e: PointerEvent) => {
-      if (e.pointerType !== "mouse" || lastMouseY === null) return;
-      if (isInteractiveDragTarget(e.target)) {
-        lastMouseY = null;
-        if (Math.abs(offset) > 0.75) startSpring();
+      if (!mouse || mouse.id !== e.pointerId) return;
+      if (!(e.buttons & 1) || (!mouse.active && e.target instanceof Element && e.target.hasPointerCapture(e.pointerId))) {
+        mouse = null;
+        if (offset) startSpring();
         return;
       }
-      const dy = e.clientY - lastMouseY;
-      lastMouseY = e.clientY;
-      const { maxScroll, atTop, atBottom } = getScrollEdges();
-      maybeHapticOnEdge(maxScroll, atTop, atBottom);
-      if (
-        (atTop && (dy > 0 || offset > 0) && !isInsidePullToRefresh(e.target)) ||
-        (atBottom && (dy < 0 || offset < 0))
-      ) {
-        applyDrag(dy);
-        if (!atBottom && offset < 0) {
-          offset = 0;
-          rawTouch = 0;
-          applyTransform(0);
-        } else if (!atTop && offset > 0) {
-          offset = 0;
-          rawTouch = 0;
-          applyTransform(0);
+      const dy = e.clientY - mouse.y;
+      if (!mouse.active) {
+        const dx = e.clientX - mouse.x;
+        if (Math.max(Math.abs(dx), Math.abs(dy)) < 10) return;
+        if (Math.abs(dx) > Math.abs(dy) || (mouse.refresh && dy > 0 && getScrollEdges().atTop)) {
+          mouse = null;
+          return;
         }
+        if (wheelTimer !== null) window.clearTimeout(wheelTimer);
+        syncRawFromOffset();
+        if (Math.abs(rawTouch) < 0.01) rawTouch = 0;
+        stopSpring();
+        mouse.active = true;
+        dragHost?.setPointerCapture(e.pointerId);
       }
+      const dt = Math.max(1, e.timeStamp - mouse.time);
+      mouse.speed = 0.65 * mouse.speed + 0.35 * Math.max(-4, Math.min(4, dy / dt));
+      mouse.time = e.timeStamp;
+      mouse.y = e.clientY;
+      moveContent(dy);
     };
 
     const onPointerUp = (e: PointerEvent) => {
-      if (e.pointerType !== "mouse" || lastMouseY === null) return;
-      lastMouseY = null;
-      if (Math.abs(offset) > 0.75) {
-        startSpring();
-      }
+      if (!mouse || e.pointerId !== mouse.id) return;
+      const gesture = mouse;
+      mouse = null;
+      if (!gesture.active) return;
+      if (offset) return startSpring();
+      if (!dragHost || e.type !== "pointerup" || e.timeStamp - gesture.time > 80) return;
+      let speed = gesture.speed;
+      let last = performance.now();
+      const coast = (now: number) => {
+        const dt = Math.max(0, Math.min(32, now - last));
+        last = now;
+        speed *= Math.exp(-dt / 220);
+        if (Math.abs(speed) < 0.04 || moveContent(speed * dt)) {
+          fling = undefined;
+          if (offset) startSpring();
+          return;
+        }
+        fling = requestAnimationFrame(coast);
+      };
+      fling = requestAnimationFrame(coast);
+    };
+    const cancelNativeDrag = (e: Event) => {
+      if (mouse && dragHost) e.preventDefault();
     };
 
     const scrollTarget: EventTarget = scrollEl ?? window;
-    scrollTarget.addEventListener("wheel", onWheel as EventListener, { passive: true });
+    dragHost?.addEventListener("dragstart", cancelNativeDrag);
+    dragHost?.addEventListener("selectstart", cancelNativeDrag);
+    scrollTarget.addEventListener("wheel", onWheel as EventListener, { passive: false });
     scrollTarget.addEventListener("touchstart", onTouchStart as EventListener, { passive: true });
-    scrollTarget.addEventListener("touchmove", onTouchMove as EventListener, { passive: true });
+    scrollTarget.addEventListener("touchmove", onTouchMove as EventListener, { passive: false });
     scrollTarget.addEventListener("touchend", onTouchEnd as EventListener, { passive: true });
     scrollTarget.addEventListener("touchcancel", onTouchEnd as EventListener, { passive: true });
     scrollTarget.addEventListener("pointerdown", onPointerDown as EventListener, { passive: true });
     window.addEventListener("pointermove", onPointerMove, { passive: true });
-    window.addEventListener("pointerup", onPointerUp, { passive: true });
-    window.addEventListener("pointercancel", onPointerUp, { passive: true });
+    // Child gestures can stop bubbling after the container observed pointerdown.
+    window.addEventListener("pointerup", onPointerUp, { passive: true, capture: true });
+    window.addEventListener("pointercancel", onPointerUp, { passive: true, capture: true });
 
     return () => {
       stopSpring();
       if (wheelTimer !== null) window.clearTimeout(wheelTimer);
+      stopFling();
+      dragHost?.removeEventListener("dragstart", cancelNativeDrag);
+      dragHost?.removeEventListener("selectstart", cancelNativeDrag);
       scrollTarget.removeEventListener("wheel", onWheel as EventListener);
       scrollTarget.removeEventListener("touchstart", onTouchStart as EventListener);
       scrollTarget.removeEventListener("touchmove", onTouchMove as EventListener);
@@ -427,11 +488,11 @@ export function Scaffold({
       scrollTarget.removeEventListener("touchcancel", onTouchEnd as EventListener);
       scrollTarget.removeEventListener("pointerdown", onPointerDown as EventListener);
       window.removeEventListener("pointermove", onPointerMove);
-      window.removeEventListener("pointerup", onPointerUp);
-      window.removeEventListener("pointercancel", onPointerUp);
+      window.removeEventListener("pointerup", onPointerUp, true);
+      window.removeEventListener("pointercancel", onPointerUp, true);
       applyTransform(0);
     };
-  }, [enableOverScroll, scrollMode, enableScrollEndHaptic]);
+  }, [enableOverScroll, enableMouseDrag, scrollMode, enableScrollEndHaptic]);
 
   useEffect(() => {
     if (!enableScrollEndHaptic || typeof window === "undefined") return;
@@ -477,7 +538,7 @@ export function Scaffold({
       ? undefined
       : {
           paddingTop: !topBar ? contentWindowInsets?.top : undefined,
-          paddingBottom: bottomBar ? bottomBarHeight : (contentWindowInsets?.bottom ?? 12),
+          paddingBottom: bottomBar ? bottomBarHeight : contentWindowInsets?.bottom,
           paddingLeft: contentWindowInsets?.left,
           paddingRight: contentWindowInsets?.right,
         };

@@ -199,7 +199,7 @@ export function FPSMonitor() {
                 text={String(stats.avg)}
                 variant="body2"
                 color={avgColor}
-                style={{ transition: "color 250ms ease" }}
+                className="transition-colors duration-[250ms]"
               />
             </span>
             <Text
@@ -217,7 +217,7 @@ export function FPSMonitor() {
                 text={String(stats.low1)}
                 variant="body2"
                 color={lowColor}
-                style={{ transition: "color 250ms ease" }}
+                className="transition-colors duration-[250ms]"
               />
             </span>
           </>

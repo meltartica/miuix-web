@@ -29,27 +29,43 @@ export interface VerticalScrollBarProps {
   className?: string;
 }
 
-export function VerticalScrollBar({
+export interface HorizontalScrollBarProps
+  extends Omit<VerticalScrollBarProps, "topInset" | "bottomInset"> {
+  startInset?: number;
+  endInset?: number;
+}
+
+export function HorizontalScrollBar({ startInset, endInset, ...props }: HorizontalScrollBarProps) {
+  return <ScrollBar {...props} horizontal before={startInset} after={endInset} />;
+}
+
+export function VerticalScrollBar({ topInset, bottomInset, ...props }: VerticalScrollBarProps) {
+  return <ScrollBar {...props} horizontal={false} before={topInset} after={bottomInset} />;
+}
+
+function ScrollBar({
+  horizontal,
   scrollRef,
-  topInset = 0,
-  bottomInset = 0,
+  before = 0,
+  after = 0,
   thumbWidth = ScrollBarDefaults.ThumbWidth,
   thumbMinLength = ScrollBarDefaults.ThumbMinLength,
   endPadding = ScrollBarDefaults.EndPadding,
   isFadeEnabled = true,
   interactive = true,
   className,
-}: VerticalScrollBarProps) {
+}: VerticalScrollBarProps & { horizontal: boolean; before?: number; after?: number }) {
   const [metrics, setMetrics] = useState({
-    scrollTop: 0,
-    scrollHeight: 0,
-    viewportHeight: 0,
+    rtl: false,
+    offset: 0,
+    extent: 0,
+    viewport: 0,
   });
   const [visible, setVisible] = useState(!isFadeEnabled);
   const [hovered, setHovered] = useState(false);
   const [dragging, setDragging] = useState(false);
   const fadeTimerRef = useRef<number | null>(null);
-  const dragStartYRef = useRef(0);
+  const dragStartAxisRef = useRef(0);
   const dragStartScrollRef = useRef(0);
 
   const scheduleFade = () => {
@@ -67,19 +83,17 @@ export function VerticalScrollBar({
     const container = scrollRef?.current ?? null;
 
     const readMetrics = () => {
-      if (container) {
-        setMetrics({
-          scrollTop: container.scrollTop,
-          scrollHeight: container.scrollHeight,
-          viewportHeight: container.clientHeight,
-        });
-      } else {
-        setMetrics({
-          scrollTop: window.scrollY,
-          scrollHeight: document.documentElement.scrollHeight,
-          viewportHeight: window.innerHeight,
-        });
-      }
+      const el = container ?? document.documentElement;
+      const rtl = getComputedStyle(el).direction === "rtl";
+      const pos = horizontal
+        ? (container?.scrollLeft ?? window.scrollX)
+        : (container?.scrollTop ?? window.scrollY);
+      setMetrics({
+        rtl,
+        offset: horizontal && rtl ? -pos : pos,
+        extent: horizontal ? el.scrollWidth : el.scrollHeight,
+        viewport: horizontal ? el.clientWidth : el.clientHeight,
+      });
     };
 
     const onScroll = () => {
@@ -96,7 +110,9 @@ export function VerticalScrollBar({
     let ro: ResizeObserver | undefined;
     if (typeof ResizeObserver !== "undefined") {
       ro = new ResizeObserver(readMetrics);
-      ro.observe(container ?? document.documentElement);
+      const el = container ?? document.documentElement;
+      ro.observe(el);
+      for (const child of el.children) ro.observe(child);
     }
 
     return () => {
@@ -107,7 +123,7 @@ export function VerticalScrollBar({
         window.clearTimeout(fadeTimerRef.current);
       }
     };
-  }, [scrollRef, isFadeEnabled]);
+  }, [scrollRef, isFadeEnabled, horizontal]);
 
   useEffect(() => {
     if (!isFadeEnabled) {
@@ -122,25 +138,23 @@ export function VerticalScrollBar({
     }
   }, [isFadeEnabled, hovered, dragging]);
 
-  const maxScroll = Math.max(0, metrics.scrollHeight - metrics.viewportHeight);
-  if (maxScroll <= 1 || metrics.viewportHeight <= 0) return null;
+  const maxScroll = Math.max(0, metrics.extent - metrics.viewport);
+  if (maxScroll <= 1 || metrics.viewport <= 0) return null;
 
-  const trackHeight = Math.max(0, metrics.viewportHeight - topInset - bottomInset);
-  if (trackHeight <= thumbMinLength) return null;
+  const trackLength = Math.max(0, metrics.viewport - before - after);
+  if (trackLength <= thumbMinLength) return null;
 
-  const ratio = metrics.viewportHeight / metrics.scrollHeight;
-  const thumbLength = Math.max(thumbMinLength, Math.min(trackHeight, trackHeight * ratio));
-  const maxThumbOffset = Math.max(1, trackHeight - thumbLength);
-  const thumbOffset = (metrics.scrollTop / maxScroll) * maxThumbOffset;
+  const ratio = metrics.viewport / metrics.extent;
+  const thumbLength = Math.max(thumbMinLength, Math.min(trackLength, trackLength * ratio));
+  const maxThumbOffset = Math.max(1, trackLength - thumbLength);
+  const thumbOffset = Math.max(0, Math.min(1, metrics.offset / maxScroll)) * maxThumbOffset;
 
-  const scrollToOffset = (nextScrollTop: number) => {
-    const clamped = Math.max(0, Math.min(maxScroll, nextScrollTop));
+  const scrollToOffset = (nextOffset: number) => {
+    const clamped = Math.max(0, Math.min(maxScroll, nextOffset));
     const container = scrollRef?.current ?? null;
-    if (container) {
-      container.scrollTop = clamped;
-    } else {
-      window.scrollTo({ top: clamped });
-    }
+    (container ?? window).scrollTo(
+      horizontal ? { left: metrics.rtl ? -clamped : clamped } : { top: clamped },
+    );
   };
 
   const active = dragging || hovered;
@@ -148,23 +162,36 @@ export function VerticalScrollBar({
   const currentAlpha = active ? ScrollBarDefaults.DragThumbAlpha : ScrollBarDefaults.ThumbAlpha;
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!interactive || e.button !== 0) return;
+    if (!interactive || !e.isPrimary || e.button !== 0) return;
     e.preventDefault();
     e.currentTarget.setPointerCapture?.(e.pointerId);
     setDragging(true);
-    dragStartYRef.current = e.clientY;
-    dragStartScrollRef.current = metrics.scrollTop;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const point = horizontal
+      ? metrics.rtl
+        ? rect.right - e.clientX
+        : e.clientX - rect.left
+      : e.clientY - rect.top;
+    dragStartAxisRef.current = horizontal ? e.clientX : e.clientY;
+    dragStartScrollRef.current = metrics.offset;
+    if (point < thumbOffset || point > thumbOffset + thumbLength) {
+      dragStartScrollRef.current =
+        Math.max(0, Math.min(1, (point - thumbLength / 2) / maxThumbOffset)) * maxScroll;
+      scrollToOffset(dragStartScrollRef.current);
+    }
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!dragging) return;
-    const dy = e.clientY - dragStartYRef.current;
-    const scrollDelta = (dy / maxThumbOffset) * maxScroll;
+    if (!dragging || !e.isPrimary) return;
+    const delta =
+      ((horizontal ? e.clientX : e.clientY) - dragStartAxisRef.current) *
+      (horizontal && metrics.rtl ? -1 : 1);
+    const scrollDelta = (delta / maxThumbOffset) * maxScroll;
     scrollToOffset(dragStartScrollRef.current + scrollDelta);
   };
 
   const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!dragging) return;
+    if (!dragging || !e.isPrimary) return;
     e.currentTarget.releasePointerCapture?.(e.pointerId);
     setDragging(false);
   };
@@ -178,28 +205,48 @@ export function VerticalScrollBar({
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
       onPointerCancel={handlePointerUp}
+      onLostPointerCapture={() => setDragging(false)}
       style={{
-        top: topInset,
-        bottom: bottomInset,
-        width: ScrollBarDefaults.TouchTargetWidth,
-        opacity: visible || !isFadeEnabled ? 1 : 0,
+        ...(horizontal
+          ? {
+              left: metrics.rtl ? after : before,
+              right: metrics.rtl ? before : after,
+              bottom: 0,
+              height: ScrollBarDefaults.TouchTargetWidth,
+            }
+          : {
+              top: before,
+              bottom: after,
+              [metrics.rtl ? "left" : "right"]: 0,
+              width: ScrollBarDefaults.TouchTargetWidth,
+            }),
+        opacity: active || visible || !isFadeEnabled ? 1 : 0,
         transition: `opacity ${ScrollBarDefaults.FadeDurationMillis}ms ease`,
       }}
       className={cn(
-        scrollRef ? "absolute right-0 z-30" : "fixed right-0 z-30",
+        scrollRef ? "absolute z-30" : "fixed z-30",
         interactive ? "pointer-events-auto touch-none" : "pointer-events-none",
         className,
       )}
     >
       <div
         style={{
-          top: thumbOffset,
-          right: endPadding,
-          width: currentWidth,
-          height: thumbLength,
+          ...(horizontal
+            ? {
+                [metrics.rtl ? "right" : "left"]: thumbOffset,
+                bottom: endPadding,
+                height: currentWidth,
+                width: thumbLength,
+              }
+            : {
+                top: thumbOffset,
+                [metrics.rtl ? "left" : "right"]: endPadding,
+                width: currentWidth,
+                height: thumbLength,
+              }),
           backgroundColor: "var(--miuix-on-surface)",
           opacity: currentAlpha,
-          transition: `width ${ScrollBarDefaults.DragAnimationDurationMillis}ms ease, opacity ${ScrollBarDefaults.DragAnimationDurationMillis}ms ease`,
+          transition: `height ${ScrollBarDefaults.DragAnimationDurationMillis}ms ease, width ${ScrollBarDefaults.DragAnimationDurationMillis}ms ease, opacity ${ScrollBarDefaults.DragAnimationDurationMillis}ms ease`,
         }}
         className="absolute rounded-full"
       />

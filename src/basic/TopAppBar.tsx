@@ -1,5 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useFolmeSpring } from "../anim/folmeSpring";
+import { ProgressiveBlur } from "../blur/Backdrop";
 import { cn } from "../utils/cn";
 
 export const TopAppBarDefaults = {
@@ -87,6 +88,12 @@ export interface TopAppBarProps {
   navigationIcon?: React.ReactNode;
   actions?: React.ReactNode;
   bottomContent?: React.ReactNode;
+  progressiveBlur?: boolean;
+  isContentScrolled?: boolean;
+  bandOverhang?: number;
+  titleAlpha?: () => number;
+  /** Start edge of a centered navigation capsule, in CSS pixels. */
+  centerObstructionStart?: number;
   defaultWindowInsetsPadding?: boolean;
   scrollBehavior?: TopAppBarScrollBehavior;
   /** Optional horizontal padding override (e.g. 12px for GlassTopAppBar) */
@@ -113,6 +120,11 @@ export function TopAppBar({
   navigationIcon,
   actions,
   bottomContent,
+  progressiveBlur = true,
+  isContentScrolled,
+  bandOverhang = 10,
+  titleAlpha,
+  centerObstructionStart,
   defaultWindowInsetsPadding = true,
   scrollBehavior,
   horizontalPadding,
@@ -124,8 +136,15 @@ export function TopAppBar({
   const resolvedSubtitle = subtitle ?? subTitle ?? "";
   const largeTitleRef = useRef<HTMLDivElement>(null);
   const headerRef = useRef<HTMLElement>(null);
+  const bottomContentRef = useRef<HTMLDivElement>(null);
   const [expansion, setExpansion] = useState(resolvedSubtitle ? 56 : 38);
+  const [headerHeight, setHeaderHeight] = useState(52);
+  const [bottomContentHeight, setBottomContentHeight] = useState(0);
   const [scrollY, setScrollY] = useState(0);
+  const [smallBandProgress, setSmallBandProgress] = useState(
+    !isExpandable && (isContentScrolled ?? false) ? 1 : 0,
+  );
+  const smallBandRef = useRef(smallBandProgress);
 
   const navPadding = horizontalPadding ?? navigationIconPadding;
   const actPadding = horizontalPadding ?? actionIconPadding;
@@ -139,14 +158,28 @@ export function TopAppBar({
     const el = largeTitleRef.current;
     if (!el || !isExpandable) return;
     const measure = () => {
-      if (el.offsetHeight > 0) setExpansion(el.offsetHeight);
+      const h = el.scrollHeight || el.offsetHeight;
+      if (h > 0) setExpansion(h);
     };
     measure();
     if (typeof ResizeObserver === "undefined") return;
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [isExpandable, resolvedLargeTitle, resolvedSubtitle]);
+  }, [isExpandable, resolvedLargeTitle, resolvedSubtitle, bottomContent]);
+
+  useLayoutEffect(() => {
+    const el = headerRef.current;
+    if (!el) return;
+    const measure = () => {
+      if (el.offsetHeight > 0) setHeaderHeight(el.offsetHeight);
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [bottomContent]);
 
   const canScroll = scrollBehavior?.canScroll ? scrollBehavior.canScroll() : true;
 
@@ -198,20 +231,58 @@ export function TopAppBar({
     };
   }, [isExpandable, collapseRange, canScroll]);
 
-  const barCenterHeight = isExpandable
+  useLayoutEffect(() => {
+    const el = bottomContentRef.current;
+    if (!el || !bottomContent) {
+      setBottomContentHeight(0);
+      return;
+    }
+    const measure = () => setBottomContentHeight(el.offsetHeight);
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [bottomContent]);
+
+  // Match GlassMotion.headerBandFade() = tween(100ms, LinearEasing) for non-expandable bars.
+  const smallScrolled = isContentScrolled ?? scrollY > 1;
+  useEffect(() => {
+    if (isExpandable || typeof window === "undefined") return;
+    const target = smallScrolled ? 1 : 0;
+    const startVal = smallBandRef.current;
+    if (Math.abs(startVal - target) < 0.001) {
+      smallBandRef.current = target;
+      setSmallBandProgress(target);
+      return;
+    }
+    let startTime: number | null = null;
+    let rafId = 0;
+    const tick = (now: number) => {
+      if (startTime === null) startTime = now;
+      const t = Math.min(1, (now - startTime) / 100);
+      const next = startVal + (target - startVal) * t;
+      smallBandRef.current = next;
+      setSmallBandProgress(next);
+      if (t < 1) rafId = requestAnimationFrame(tick);
+    };
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, [isExpandable, smallScrolled]);
+
+  const barCenterHeight = isExpandable || color === "transparent"
     ? TopAppBarDefaults.CollapsedHeight
     : TopAppBarDefaults.SmallTopAppBarCenterHeight;
   const collapseFraction = !isExpandable
     ? 1
-    : typeof scrollBehavior?.state?.collapsedFraction === "number"
+    : scrollBehavior?.state &&
+        typeof scrollBehavior.state.heightOffsetLimit === "number" &&
+        scrollBehavior.state.heightOffsetLimit < 0 &&
+        typeof scrollBehavior.state.collapsedFraction === "number"
       ? Math.max(0, Math.min(1, scrollBehavior.state.collapsedFraction))
       : collapseRange > 0
         ? Math.max(0, Math.min(1, scrollY / collapseRange))
         : 1;
-  const smallBandProgress = useFolmeSpring(!isExpandable && scrollY > 1 ? 1 : 0, {
-    damping: 1.0,
-    response: 0.25,
-  });
   const bandProgress = isExpandable ? collapseFraction : smallBandProgress;
 
   // Match TopAppBar.kt: collapsedFraction * 3f >= 1f triggers folmeSpring(1.0, 0.3 / 0.15)
@@ -220,10 +291,11 @@ export function TopAppBar({
     ? { damping: 1.0, response: 0.3 }
     : { damping: 1.0, response: 0.15 };
 
-  const smallTitleAlpha = useFolmeSpring(smallTitleVisible ? 1 : 0, springConfig);
+  const titleAlphaMult = titleAlpha ? Math.max(0, Math.min(1, titleAlpha())) : 1;
+  const smallTitleAlpha = useFolmeSpring(smallTitleVisible ? 1 : 0, springConfig) * titleAlphaMult;
   const smallTitleY = useFolmeSpring(smallTitleVisible ? 0 : 20, springConfig);
-  const largeTitleFade = Math.min(1, collapseFraction * 1.45);
-  const largeTitleAlpha = !isExpandable ? 0 : Math.max(0, 1 - largeTitleFade);
+  const largeTitleFade = Math.min(1, collapseFraction * 3);
+  const largeTitleAlpha = (!isExpandable ? 0 : Math.max(0, 1 - largeTitleFade)) * titleAlphaMult;
   const largeTitleBlurPx = titleBlurRadius > 0 ? titleBlurRadius * largeTitleFade : 0;
   const smallTitleBlurPx =
     titleBlurRadius > 0 ? titleBlurRadius * 0.5 * Math.max(0, 1 - smallTitleAlpha) : 0;
@@ -231,9 +303,16 @@ export function TopAppBar({
   const useSurfaceBarBlur = color === "var(--miuix-surface)";
   const headerBottomPad = isExpandable
     ? Math.round(bottomPad * collapseFraction)
-    : resolvedSubtitle
+    : resolvedSubtitle ? 8 : color === "transparent"
       ? 4
       : 2;
+
+  const bandTotalH = Math.max(1, headerHeight + bandOverhang);
+  const fadeStartPct =
+    bottomContent && bottomContentHeight > 0
+      ? Math.min(95, (bottomContentHeight / bandTotalH) * 100)
+      : 0;
+  const fixedFadePx = bandOverhang + 36;
 
   return (
     <>
@@ -252,49 +331,48 @@ export function TopAppBar({
         {color === "transparent" && bandProgress > 0.001 ? (
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 top-0 -bottom-[10px] -z-10"
+            style={{ bottom: -bandOverhang }}
+            className="pointer-events-none absolute inset-x-0 top-0 -z-10"
           >
             {/* Never put opacity < 1 on a parent of backdrop-filter (creates a Backdrop Root in Chromium/WebKit).
-                Approximate ProgressiveBlur.Top(curve = 0.6f) with 6 stacked full-top bands that step down in radius. */}
-            {[
-              { blur: 26, end: 25 },
-              { blur: 14, end: 40 },
-              { blur: 9, end: 60 },
-              { blur: 6, end: 76 },
-              { blur: 3, end: 88 },
-              { blur: 1.5, end: 100 },
-            ].map((band, idx) => {
-              const mask = `linear-gradient(to bottom, black 0%, black ${Math.max(0, band.end - 22)}%, transparent ${band.end}%)`;
-              return (
+                Keep each progressive band in the same backdrop as the scrolling content. */}
+            {progressiveBlur ? (
+              <>
+                <ProgressiveBlur
+                  direction="top"
+                  blurRadius={32 * bandProgress}
+                  startFraction={fadeStartPct / 100}
+                  curve={0.6}
+                  className="size-full"
+                />
+                {/* Scrim brush matching GlassTopAppBar.kt ProgressiveTopAppBarBand */}
                 <div
-                  key={idx}
-                  data-miuix-glass-blur="true"
+                  data-miuix-glass-scrim="true"
                   style={{
-                    backdropFilter: `blur(${(band.blur * bandProgress).toFixed(1)}px)`,
-                    WebkitBackdropFilter: `blur(${(band.blur * bandProgress).toFixed(1)}px)`,
-                    maskImage: mask,
-                    WebkitMaskImage: mask,
+                    opacity: bandProgress,
+                    background:
+                      "linear-gradient(to bottom, color-mix(in srgb, var(--miuix-surface) 56%, transparent) 0%, color-mix(in srgb, var(--miuix-surface) 48%, transparent) 25%, color-mix(in srgb, var(--miuix-surface) 34%, transparent) 50%, color-mix(in srgb, var(--miuix-surface) 16%, transparent) 75%, color-mix(in srgb, var(--miuix-surface) 5%, transparent) 90%, transparent 100%)",
                   }}
                   className="absolute inset-0"
                 />
-              );
-            })}
-            {/* Scrim brush matching GlassTopAppBar.kt ProgressiveTopAppBarBand */}
-            <div
-              data-miuix-glass-scrim="true"
-              style={{
-                opacity: bandProgress,
-                background:
-                  "linear-gradient(to bottom, color-mix(in srgb, var(--miuix-surface) 56%, transparent) 0%, color-mix(in srgb, var(--miuix-surface) 48%, transparent) 25%, color-mix(in srgb, var(--miuix-surface) 34%, transparent) 50%, color-mix(in srgb, var(--miuix-surface) 16%, transparent) 75%, color-mix(in srgb, var(--miuix-surface) 5%, transparent) 90%, transparent 100%)",
-              }}
-              className="absolute inset-0"
-            />
+              </>
+            ) : (
+              /* Upstream TopAppBarFixedFadeBrush: solid 90% surface down to bandOverhang + 36px, then quintic fade. */
+              <div
+                data-miuix-glass-scrim="true"
+                style={{
+                  opacity: bandProgress,
+                  background: `linear-gradient(to bottom, color-mix(in srgb, var(--miuix-surface) 90%, transparent) 0%, color-mix(in srgb, var(--miuix-surface) 90%, transparent) max(0px, calc(100% - ${fixedFadePx}px)), color-mix(in srgb, var(--miuix-surface) 81%, transparent) max(0px, calc(100% - ${(fixedFadePx * 0.75).toFixed(1)}px)), color-mix(in srgb, var(--miuix-surface) 45%, transparent) max(0px, calc(100% - ${(fixedFadePx * 0.5).toFixed(1)}px)), color-mix(in srgb, var(--miuix-surface) 9%, transparent) max(0px, calc(100% - ${(fixedFadePx * 0.25).toFixed(1)}px)), transparent 100%)`,
+                }}
+                className="absolute inset-0"
+              />
+            )}
           </div>
         ) : null}
 
         <div
           style={{ paddingBottom: headerBottomPad }}
-          className={cn("mx-auto max-w-4xl", defaultWindowInsetsPadding && "pt-[7px]")}
+          className={cn(defaultWindowInsetsPadding && "pt-[8px]")}
         >
           <div
             style={{
@@ -310,7 +388,18 @@ export function TopAppBar({
               style={{
                 height: barCenterHeight,
                 opacity: smallTitleAlpha,
-                transform: `translate3d(-50%, ${smallTitleY}px, 0)`,
+                transition: titleAlpha && !isExpandable ? "opacity 300ms cubic-bezier(.4,0,.2,1), filter 300ms cubic-bezier(.4,0,.2,1)" : undefined,
+                ...(centerObstructionStart === undefined
+                  ? { transform: `translate3d(-50%, ${smallTitleY}px, 0)` }
+                  : {
+                      position: "relative",
+                      left: "auto",
+                      marginInlineStart: TopAppBarDefaults.TitleControlSpacing,
+                      marginInlineEnd: "auto",
+                      maxWidth: Math.max(0, centerObstructionStart - navPadding - 44 - 2 * TopAppBarDefaults.TitleControlSpacing),
+                      textAlign: "start",
+                      transform: `translateY(${smallTitleY}px)`,
+                    }),
                 filter: smallTitleBlurPx > 0.1 ? `blur(${smallTitleBlurPx}px)` : undefined,
                 pointerEvents: smallTitleAlpha > 0.1 ? "auto" : "none",
               }}
@@ -335,11 +424,52 @@ export function TopAppBar({
             <div className="z-10 flex shrink-0 items-center gap-1">{actions}</div>
           </div>
 
-          {bottomContent ? <div className="px-3 pb-2">{bottomContent}</div> : null}
+          {isExpandable && bottomContent ? (
+            <div
+              style={{
+                height: Math.max(0, expansion * (1 - collapseFraction)),
+                overflow: "hidden",
+              }}
+            >
+              <div
+                ref={largeTitleRef}
+                style={{
+                  paddingLeft: titlePadding,
+                  paddingRight: titlePadding,
+                  paddingBottom: resolvedSubtitle
+                    ? TopAppBarDefaults.SubtitleBottomPadding
+                    : TopAppBarDefaults.LargeTitleBottomPadding,
+                  opacity: largeTitleAlpha,
+                  filter: largeTitleBlurPx > 0.1 ? `blur(${largeTitleBlurPx}px)` : undefined,
+                }}
+              >
+                <h1
+                  style={{ color: largeTitleColor }}
+                  className="text-[32px] font-normal leading-[42px]"
+                >
+                  {resolvedLargeTitle}
+                </h1>
+                {resolvedSubtitle ? (
+                  <p
+                    style={{ color: subtitleColor }}
+                    className="mt-[1px] text-[14px] leading-[1.2]"
+                  >
+                    {resolvedSubtitle}
+                  </p>
+                ) : null}
+              </div>
+            </div>
+          ) : null}
+
+          {bottomContent ? (
+            <div ref={bottomContentRef} className="px-3 pb-2">
+              {bottomContent}
+            </div>
+          ) : null}
         </div>
       </header>
 
-      {isExpandable ? (
+      {isExpandable && !bottomContent ? (
         <div
           ref={largeTitleRef}
           style={{
@@ -352,11 +482,11 @@ export function TopAppBar({
             opacity: largeTitleAlpha,
             filter: largeTitleBlurPx > 0.1 ? `blur(${largeTitleBlurPx}px)` : undefined,
           }}
-          className="mx-auto max-w-4xl"
+          className="relative z-10"
         >
           <h1
             style={{ color: largeTitleColor }}
-            className="text-[32px] font-normal leading-normal"
+            className="text-[32px] font-normal leading-[42px]"
           >
             {resolvedLargeTitle}
           </h1>

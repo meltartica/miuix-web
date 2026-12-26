@@ -1,4 +1,5 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useSquircleClip } from "../squircle/useSquircle";
 import { cn } from "../utils/cn";
 
 export interface TabRowColors {
@@ -94,6 +95,49 @@ function TabRowImpl({
   const viewportRef = useRef<HTMLDivElement>(null);
   const [availableWidth, setAvailableWidth] = useState(0);
   const [scrollLeft, setScrollLeft] = useState(0);
+  const drag = useRef<{ id: number; x: number; left: number; moved: boolean } | null>(null);
+  const suppressClick = useRef(false);
+  const bounce = useRef<HTMLDivElement>(null);
+  const stretch = (extra: number, range: number) => {
+    if (!bounce.current || range <= 0) return;
+    const offset = Math.sign(extra) * range / 3 * (1 - (1 - Math.min(1, Math.abs(extra) / range)) ** 3);
+    bounce.current.style.transition = "none";
+    bounce.current.style.transform = `translateX(${offset}px)`;
+  };
+  const release = () => {
+    drag.current = null;
+    if (!bounce.current) return;
+    bounce.current.style.transition = "transform 400ms cubic-bezier(.16,1,.3,1)";
+    bounce.current.style.transform = "";
+  };
+
+  useEffect(() => {
+    const el = viewportRef.current;
+    if (!el) return;
+    let extra = 0;
+    let timer: number | undefined;
+    const wheel = (event: WheelEvent) => {
+      if (event.ctrlKey || drag.current) return;
+      const dx = event.shiftKey && !event.deltaX ? event.deltaY : event.deltaX;
+      if (!dx || (!event.shiftKey && Math.abs(dx) < Math.abs(event.deltaY))) return;
+      event.preventDefault();
+      const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? el.clientWidth : 1;
+      const target = el.scrollLeft + dx * unit - extra;
+      el.scrollLeft = target;
+      extra = el.scrollLeft - target;
+      stretch(extra, el.clientWidth);
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        extra = 0;
+        if (!drag.current) release();
+      }, 90);
+    };
+    el.addEventListener("wheel", wheel, { passive: false });
+    return () => {
+      window.clearTimeout(timer);
+      el.removeEventListener("wheel", wheel);
+    };
+  }, []);
 
   useLayoutEffect(() => {
     const el = viewportRef.current;
@@ -127,41 +171,72 @@ function TabRowImpl({
   const clampedIndex = Math.max(0, Math.min(tabs.length - 1, selectedTabIndex));
   const indicatorLeft = clampedIndex * (tabWidth + itemSpacing) - scrollLeft;
   const outerRadius = contourPadding > 0 ? cornerRadius + contourPadding : undefined;
+  const outerSquircle = useSquircleClip<HTMLDivElement>({
+    cornerRadius: outerRadius ?? 0,
+    enabled: outerRadius !== undefined && outerRadius > 0,
+  });
+  const indicatorSquircle = useSquircleClip<HTMLDivElement>({ cornerRadius });
 
   return (
     <div
+      ref={outerSquircle.ref}
       role="tablist"
       style={{
         height,
         backgroundColor: colors.backgroundColor,
-        borderRadius: outerRadius,
+        ...(outerRadius !== undefined ? outerSquircle.style : {}),
         padding: contourPadding || undefined,
         ...style,
       }}
       className={cn("relative w-full select-none", className)}
     >
-      <div ref={viewportRef} className="relative h-full w-full overflow-hidden">
+      <div className="relative h-full w-full overflow-hidden">
+        <div ref={bounce} className="relative size-full">
         {tabs.length > 0 ? (
           <div
+            ref={indicatorSquircle.ref}
             aria-hidden="true"
             style={{
               width: tabWidth,
-              borderRadius: cornerRadius,
+              ...indicatorSquircle.style,
               backgroundColor: colors.selectedBackgroundColor,
               transform: `translate3d(${indicatorLeft}px, 0, 0)`,
-              transition: animateIndicator ? "transform 200ms linear" : undefined,
             }}
             className="pointer-events-none absolute inset-y-0 left-0"
           />
         ) : null}
 
         <div
+          ref={viewportRef}
+          data-miuix-tab-scroll=""
+          onPointerDown={(e) => {
+            if (!e.isPrimary || e.button !== 0) return;
+            suppressClick.current = false;
+            drag.current = { id: e.pointerId, x: e.clientX, left: e.currentTarget.scrollLeft, moved: false };
+          }}
+          onPointerMove={(e) => {
+            const state = drag.current;
+            if (!state || state.id !== e.pointerId || !bounce.current) return;
+            const dx = e.clientX - state.x;
+            if (!state.moved && Math.abs(dx) < 6) return;
+            state.moved = suppressClick.current = true;
+            const el = e.currentTarget;
+            el.setPointerCapture(e.pointerId);
+            const target = state.left - dx;
+            el.scrollLeft = target;
+            stretch(el.scrollLeft - target, el.clientWidth);
+          }}
+          onPointerUp={release}
+          onPointerCancel={release}
+          onPointerLeave={() => { if (!drag.current?.moved) release(); }}
+          onClickCapture={e => { if (suppressClick.current && e.detail) e.stopPropagation(); }}
           onScroll={(e) => setScrollLeft(e.currentTarget.scrollLeft)}
-          style={{ gap: itemSpacing }}
+          style={{ gap: itemSpacing, touchAction: "pan-y", overscrollBehaviorX: "contain" }}
           className="relative flex h-full w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           {tabs.map((tab, index) => {
             const selected = index === selectedTabIndex;
+            const isContour = contourPadding > 0;
             return (
               <button
                 key={`${tab}-${index}`}
@@ -175,13 +250,14 @@ function TabRowImpl({
                   borderRadius: cornerRadius,
                   color: selected ? colors.selectedContentColor : colors.contentColor,
                   border:
-                    contourPadding === 0 && !selected
+                    !isContour && !selected
                       ? "1px solid var(--miuix-outline)"
                       : undefined,
                 }}
                 className={cn(
-                  "flex h-full shrink-0 cursor-pointer items-center px-3 text-[14px] whitespace-nowrap transition-colors",
-                  selected ? "font-semibold" : "font-normal",
+                  "flex h-full shrink-0 cursor-pointer items-center whitespace-nowrap transition-colors",
+                  isContour ? "text-[14px]" : "px-3 text-[16px]",
+                  selected ? "font-bold" : "font-normal",
                   ALIGN_CLASS[contentAlignment],
                 )}
               >
@@ -189,6 +265,7 @@ function TabRowImpl({
               </button>
             );
           })}
+        </div>
         </div>
       </div>
     </div>

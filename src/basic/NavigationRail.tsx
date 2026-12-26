@@ -1,7 +1,8 @@
 import React, { createContext, useCallback, useContext, useMemo, useState } from "react";
-import { MiuixSpringPresets, useFolmeSpring } from "../anim/folmeSpring";
+import { useFolmeSpring } from "../anim/folmeSpring";
 import { SymbolIcon } from "../icons/SymbolIcon";
-import { Sidebar } from "../icons/symbols";
+import { Sidebar } from "../icons/symbols/Sidebar";
+import { useSquircleClip } from "../squircle/useSquircle";
 import { cn } from "../utils/cn";
 import { BadgedBox } from "./Badge";
 import type { NavigationItem } from "./NavigationBar";
@@ -69,7 +70,7 @@ export function rememberNavigationRailState(
   );
 }
 
-const RailExpandedContext = createContext(false);
+const RailExpandedContext = createContext({ progress: 0, collapsedWidth: 80, width: 80 });
 
 export interface NavigationRailItemProps {
   selected: boolean;
@@ -92,53 +93,25 @@ export function NavigationRailItem({
   className,
   style,
 }: NavigationRailItemProps) {
-  const expanded = useContext(RailExpandedContext);
-
-  if (expanded) {
-    return (
-      <button
-        type="button"
-        role="tab"
-        aria-selected={selected}
-        disabled={!enabled}
-        onClick={() => enabled && onClick()}
-        style={{
-          marginLeft: NavigationRailDefaults.ExpandedItemHorizontalMargin,
-          marginRight: NavigationRailDefaults.ExpandedItemHorizontalMargin,
-          width: `calc(100% - ${NavigationRailDefaults.ExpandedItemHorizontalMargin * 2}px)`,
-          borderRadius: NavigationRailDefaults.ExpandedItemCornerRadius,
-          paddingLeft: NavigationRailDefaults.ExpandedItemContentHorizontalPadding,
-          paddingRight: NavigationRailDefaults.ExpandedItemContentHorizontalPadding,
-          paddingTop: NavigationRailDefaults.ExpandedItemContentVerticalPadding,
-          paddingBottom: NavigationRailDefaults.ExpandedItemContentVerticalPadding,
-          gap: NavigationRailDefaults.ExpandedItemIconTextSpacing,
-          fontSize: NavigationRailDefaults.ExpandedLabelFontSize,
-          backgroundColor: selected ? "var(--miuix-surface-container-high)" : undefined,
-          color: "var(--miuix-on-surface-container)",
-          ...style,
-        }}
-        className={cn(
-          "flex items-center font-medium transition-colors",
-          enabled ? "cursor-pointer" : "opacity-40 cursor-not-allowed",
-          !selected && "hover:bg-black/[0.04] dark:hover:bg-white/[0.05]",
-          className,
-        )}
-      >
-        <BadgedBox badge={badge}>
-          <span
-            style={{
-              width: NavigationRailDefaults.IconSize,
-              height: NavigationRailDefaults.IconSize,
-            }}
-            className="flex shrink-0 items-center justify-center"
-          >
-            {icon}
-          </span>
-        </BadgedBox>
-        <span className="truncate">{label}</span>
-      </button>
-    );
-  }
+  const { progress, collapsedWidth, width } = useContext(RailExpandedContext);
+  const d = NavigationRailDefaults;
+  const mix = (a: number, b: number) => a + (b - a) * progress;
+  const pill = useSquircleClip<HTMLSpanElement>({ cornerRadius: d.ExpandedItemCornerRadius });
+  const iconSize = d.IconSize;
+  const margin = d.ExpandedItemHorizontalMargin;
+  const inset = d.ExpandedItemContentHorizontalPadding;
+  const pad = d.ExpandedItemContentVerticalPadding;
+  const scale = mix(d.LabelFontSize / d.ExpandedLabelFontSize, 1);
+  const labelHeight = 22 * scale;
+  const top = d.ItemVerticalPadding + d.CollapsedIndicatorVerticalPadding;
+  const labelTop = top + iconSize + d.CollapsedIndicatorVerticalPadding + d.IconTextSpacing;
+  const height = mix(labelTop + labelHeight + d.ItemVerticalPadding, pad * 2 + iconSize);
+  const x = mix((collapsedWidth - iconSize) / 2, margin + inset);
+  const y = mix(top, (height - iconSize) / 2);
+  const vertical = mix(d.CollapsedIndicatorVerticalPadding, pad);
+  const labelStart = margin + inset + iconSize + d.ExpandedItemIconTextSpacing;
+  const labelWidth = mix(width, Math.max(0, width - labelStart - margin - inset));
+  const opacity = enabled ? 1 : 0.4;
 
   return (
     <button
@@ -146,45 +119,46 @@ export function NavigationRailItem({
       role="tab"
       aria-selected={selected}
       disabled={!enabled}
-      onClick={() => enabled && onClick()}
-      style={{
-        paddingTop: NavigationRailDefaults.ItemVerticalPadding,
-        paddingBottom: NavigationRailDefaults.ItemVerticalPadding,
-        gap: NavigationRailDefaults.IconTextSpacing,
-        fontSize: NavigationRailDefaults.LabelFontSize,
-        color: "var(--miuix-on-surface-container)",
-        ...style,
-      }}
-      className={cn(
-        "flex w-full flex-col items-center justify-center font-medium transition-colors",
-        enabled ? "cursor-pointer" : "opacity-40 cursor-not-allowed",
-        className,
-      )}
+      onClick={onClick}
+      className={cn("group relative w-full font-medium enabled:cursor-pointer", className)}
+      style={{ height, color: "var(--miuix-on-surface-container)", ...style }}
     >
       <span
+        ref={pill.ref}
+        className="absolute transition-colors group-active:bg-current/10"
         style={{
-          borderRadius: NavigationRailDefaults.ExpandedItemCornerRadius,
-          paddingLeft: NavigationRailDefaults.ExpandedItemContentHorizontalPadding,
-          paddingRight: NavigationRailDefaults.ExpandedItemContentHorizontalPadding,
-          paddingTop: NavigationRailDefaults.CollapsedIndicatorVerticalPadding,
-          paddingBottom: NavigationRailDefaults.CollapsedIndicatorVerticalPadding,
+          ...pill.style,
+          insetInlineStart: x - inset,
+          top: y - vertical,
+          width: mix(iconSize + inset * 2, width - margin * 2),
+          height: iconSize + vertical * 2,
           backgroundColor: selected ? "var(--miuix-surface-container-high)" : undefined,
         }}
-        className="flex items-center justify-center transition-colors"
-      >
+      />
+      <span className="absolute flex" style={{ insetInlineStart: x, top: y }}>
         <BadgedBox badge={badge}>
           <span
-            style={{
-              width: NavigationRailDefaults.IconSize,
-              height: NavigationRailDefaults.IconSize,
-            }}
             className="flex items-center justify-center"
+            style={{ width: iconSize, height: iconSize, opacity }}
           >
             {icon}
           </span>
         </BadgedBox>
       </span>
-      <span className="max-w-full truncate px-1 text-center">{label}</span>
+      <span
+        className="absolute w-max truncate origin-left rtl:origin-right rtl:[--rail-direction:1]"
+        style={{
+          fontSize: d.ExpandedLabelFontSize,
+          lineHeight: "22px",
+          opacity,
+          maxWidth: labelWidth / scale,
+          top: mix(labelTop + labelHeight / 2, height / 2) - 11,
+          insetInlineStart: mix(collapsedWidth / 2, labelStart),
+          transform: `scale(${scale}) translateX(calc(var(--rail-direction, -1) * ${(1 - progress) * 50}%))`,
+        }}
+      >
+        {label}
+      </span>
     </button>
   );
 }
@@ -238,10 +212,10 @@ export function NavigationRail({
   const expanded = state ? state.isExpanded : (controlledExpanded ?? uncontrolledExpanded);
   const showToggle = Boolean(state) || expandable;
   const effectiveExpandedWidth = Math.max(minWidth, expandedWidth);
-  const animatedWidth = useFolmeSpring(
-    expanded ? effectiveExpandedWidth : minWidth,
-    MiuixSpringPresets.NavigationRail,
-  );
+  const target = expanded ? 1 : 0;
+  const animated = useFolmeSpring(target, { damping: 1, response: 0.35, precision: 0.001 });
+  const progress = showToggle ? Math.max(0, Math.min(1, animated)) : target;
+  const width = minWidth + (effectiveExpandedWidth - minWidth) * progress;
 
   const toggle = () => {
     if (state) {
@@ -254,12 +228,12 @@ export function NavigationRail({
   };
 
   return (
-    <RailExpandedContext.Provider value={expanded}>
+    <RailExpandedContext.Provider value={{ progress, width, collapsedWidth: minWidth }}>
       <aside
         aria-label="Navigation rail"
         data-window-insets={defaultWindowInsetsPadding ? "true" : "false"}
         style={{
-          width: animatedWidth,
+          width,
           backgroundColor: color,
           paddingTop: NavigationRailDefaults.VerticalPadding,
           paddingBottom: NavigationRailDefaults.VerticalPadding,
@@ -275,14 +249,16 @@ export function NavigationRail({
           {showToggle ? (
             <div
               style={{
-                paddingLeft: NavigationRailDefaults.ExpandedItemHorizontalMargin,
-                paddingRight: NavigationRailDefaults.ExpandedItemHorizontalMargin,
+                paddingInlineStart:
+                  ((minWidth - 56) / 2) * (1 - progress) +
+                  NavigationRailDefaults.ExpandedItemHorizontalMargin * progress,
                 marginBottom: NavigationRailDefaults.HeaderSpacing,
               }}
               className="flex justify-start"
             >
               <button
                 type="button"
+                aria-expanded={expanded}
                 onClick={toggle}
                 aria-label={expanded ? collapseContentDescription : expandContentDescription}
                 style={{
@@ -294,7 +270,7 @@ export function NavigationRail({
                     NavigationRailDefaults.ExpandedItemContentVerticalPadding * 2,
                   color: "var(--miuix-on-surface-container)",
                 }}
-                className="flex cursor-pointer items-center justify-center rounded-full hover:bg-black/[0.05] dark:hover:bg-white/[0.08]"
+                className="miuix-sink flex cursor-pointer items-center justify-center rounded-full hover:bg-black/[0.05] dark:hover:bg-white/[0.08]"
               >
                 <SymbolIcon symbol={Sidebar} size={NavigationRailDefaults.IconSize} />
               </button>
@@ -305,7 +281,7 @@ export function NavigationRail({
             <div style={{ marginBottom: NavigationRailDefaults.HeaderSpacing }}>{header}</div>
           ) : null}
 
-          <div className="flex w-full flex-col gap-1">
+          <div className="flex w-full flex-col">
             {children ??
               items?.map((item) => (
                 <NavigationRailItem

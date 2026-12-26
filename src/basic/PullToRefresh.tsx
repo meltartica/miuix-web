@@ -1,21 +1,7 @@
-import {
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type CSSProperties,
-  type ReactNode,
-} from "react";
-import { MiuixSpringPresets, useFolmeSpring } from "../anim/folmeSpring";
-import { InfiniteProgressIndicator } from "./ProgressIndicator";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { cn } from "../utils/cn";
 
-export type RefreshState =
-  | "Idle"
-  | "Pulling"
-  | "ThresholdReached"
-  | "Refreshing"
-  | "RefreshComplete";
+export type RefreshState = "Idle" | "Pulling" | "ThresholdReached" | "Refreshing" | "RefreshComplete";
 
 export const PullToRefreshDefaults = {
   color: "gray",
@@ -49,26 +35,20 @@ export interface PullToRefreshState {
 }
 
 export function rememberPullToRefreshState(refreshThreshold = 0.25): PullToRefreshState {
-  const [refreshState, setRefreshState] = useState<RefreshState>("Idle");
-  const [pullProgress, setPullProgress] = useState(0);
-  const [fullDragProgress, setFullDragProgress] = useState(0);
-  const [visualProgress, setVisualProgress] = useState(0);
-
+  const [metrics, setMetrics] = useState({
+    refreshState: "Idle" as RefreshState,
+    pullProgress: 0,
+    fullDragProgress: 0,
+    visualProgress: 0,
+  });
+  const update = useCallback<PullToRefreshState["_setMetrics"]>(
+    (refreshState, pullProgress, fullDragProgress, visualProgress) => {
+      setMetrics({ refreshState, pullProgress, fullDragProgress, visualProgress });
+    }, [],
+  );
   return useMemo(
-    () => ({
-      refreshThreshold,
-      refreshState,
-      pullProgress,
-      fullDragProgress,
-      visualProgress,
-      _setMetrics: (s, p, f, v) => {
-        setRefreshState(s);
-        setPullProgress(p);
-        setFullDragProgress(f);
-        setVisualProgress(v);
-      },
-    }),
-    [refreshThreshold, refreshState, pullProgress, fullDragProgress, visualProgress],
+    () => ({ ...metrics, refreshThreshold: unit(refreshThreshold), _setMetrics: update }),
+    [refreshThreshold, metrics, update],
   );
 }
 
@@ -93,13 +73,25 @@ export interface PullToRefreshProps {
   refreshTexts?: RefreshTextsInput;
   refreshTextStyle?: CSSProperties;
   onPullProgress?: (progress: number) => void;
+  /** Trigger distance as a fraction of the full damped drag. */
+  refreshThreshold?: number;
+  /** Explicit trigger distance in pixels. */
   threshold?: number;
   className?: string;
   style?: CSSProperties;
   children: ReactNode;
 }
 
-const MAX_DRAG_PX = 160;
+const unit = (x: number) => Math.min(1, Math.max(0, x));
+
+function atTop(target: EventTarget | null) {
+  for (let node = target instanceof Element ? target : null; node; node = node.parentElement) {
+    if (node.scrollHeight > node.clientHeight && /auto|scroll/.test(getComputedStyle(node).overflowY)) {
+      return node.scrollTop <= 1;
+    }
+  }
+  return window.scrollY <= 1;
+}
 
 export function PullToRefresh({
   isRefreshing,
@@ -112,39 +104,99 @@ export function PullToRefresh({
   refreshTextStyle = PullToRefreshDefaults.refreshTextStyle,
   onPullProgress,
   threshold,
+  refreshThreshold,
   className,
   style,
   children,
 }: PullToRefreshProps) {
-  const internalState = rememberPullToRefreshState();
-  const state = pullToRefreshState ?? internalState;
-  const startYRef = useRef<number | null>(null);
-  const pullYRef = useRef(0);
-  const wheelTimerRef = useRef<number | null>(null);
-  const onPullProgressRef = useRef(onPullProgress);
-  onPullProgressRef.current = onPullProgress;
-  const [pullY, setPullY] = useState(0);
-  pullYRef.current = pullY;
+  const [height, setHeight] = useState(0);
+  const [offset, setOffset] = useState(0);
+  const [phase, setPhase] = useState<RefreshState>(isRefreshing ? "Refreshing" : "Idle");
+  const root = useRef<HTMLDivElement>(null);
+  const position = useRef(0);
+  const touch = useRef(0);
+  const wheelTimer = useRef<number | undefined>(undefined);
+  const pointer = useRef<{ id: number; y: number } | null>(null);
+  const callbacks = useRef({ onRefresh, onPullProgress });
+  callbacks.current = { onRefresh, onPullProgress };
 
-  const effectiveThresholdPx =
-    threshold ?? Math.max(1, state.refreshThreshold * MAX_DRAG_PX);
-  const targetOffset = isRefreshing ? 56 : pullY;
-  const animatedOffset = useFolmeSpring(targetOffset, MiuixSpringPresets.Default);
-  const pullProgress = Math.min(1, animatedOffset / effectiveThresholdPx);
-  const fullDragProgress = Math.min(1, animatedOffset / MAX_DRAG_PX);
-  const visualProgress = Math.min(1, animatedOffset / 48);
-
-  const currentRefreshState: RefreshState = isRefreshing
-    ? "Refreshing"
-    : pullY >= effectiveThresholdPx
-      ? "ThresholdReached"
-      : pullY > 0
-        ? "Pulling"
-        : "Idle";
+  const range = height / 3;
+  const hold = height / 24;
+  const trigger =
+    threshold ?? range * unit(refreshThreshold ?? pullToRefreshState?.refreshThreshold ?? 0.25);
+  const scaleEnd = Math.min(hold, trigger);
+  const pullProgress = unit(offset / (Math.max(hold, trigger) || 1));
+  const fullDragProgress = unit(offset / (range || 1));
+  const visualProgress = scaleEnd > 0 ? unit(offset / scaleEnd) : Number(offset > 0);
+  // ThresholdReached in phase marks a released gesture settling to the hold position.
+  const current = phase === "Pulling" && offset >= trigger ? "ThresholdReached" : phase;
 
   useEffect(() => {
-    onPullProgressRef.current?.(fullDragProgress);
+    const resize = () => setHeight(window.innerHeight);
+    resize();
+    window.addEventListener("resize", resize);
+    return () => {
+      window.removeEventListener("resize", resize);
+      window.clearTimeout(wheelTimer.current);
+    };
+  }, []);
+
+  const updateMetrics = pullToRefreshState?._setMetrics;
+  useEffect(() => {
+    updateMetrics?.(current, pullProgress, fullDragProgress, visualProgress);
+  }, [updateMetrics, current, pullProgress, fullDragProgress, visualProgress]);
+  useEffect(() => {
+    callbacks.current.onPullProgress?.(fullDragProgress);
   }, [fullDragProgress]);
+  useEffect(() => {
+    if (current === "ThresholdReached") navigator.vibrate?.(8);
+  }, [current]);
+
+  function move(next: number) {
+    position.current = next;
+    setOffset(next);
+  }
+
+  useEffect(() => {
+    if (isRefreshing) {
+      pointer.current = null;
+      touch.current = 0;
+      window.clearTimeout(wheelTimer.current);
+      setPhase("Refreshing");
+    } else if (phase === "Refreshing") setPhase("RefreshComplete");
+  }, [isRefreshing, phase]);
+
+  // Spring from the actual release position. Completion uses the upstream
+  // cubic-bezier(0, 0, 0, .37), whose horizontal component is t cubed.
+  useEffect(() => {
+    if (!height || phase === "Pulling" || (phase === "Idle" && !position.current)) return;
+    const complete = phase === "RefreshComplete";
+    const target = phase === "Refreshing" || phase === "ThresholdReached" ? hold : 0;
+    const start = performance.now();
+    const initial = position.current;
+    let frame: number;
+    const tick = (now: number) => {
+      const elapsed = Math.max(0, now - start);
+      const t = Math.cbrt(unit(elapsed / 200));
+      const x = (elapsed * 2 * Math.PI) / 400;
+      const next = complete
+        ? initial * (1 - t * t * (1.11 - 0.11 * t))
+        : target + (initial - target) * (1 + x) * Math.exp(-x);
+      if (complete ? elapsed >= 200 : Math.abs(next - target) < 1) {
+        move(target);
+        if (complete) setPhase("Idle");
+        if (phase === "ThresholdReached") {
+          setPhase("Refreshing");
+          if (!isRefreshing) callbacks.current.onRefresh();
+        }
+      } else {
+        move(next);
+        frame = requestAnimationFrame(tick);
+      }
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [phase, height, hold, isRefreshing]);
 
   const resolvedTexts = Array.isArray(refreshTexts)
     ? {
@@ -160,91 +212,154 @@ export function PullToRefresh({
         complete: refreshTexts.complete ?? PullToRefreshDefaults.refreshTexts[3],
       };
 
-  const releasePull = () => {
-    if (pullYRef.current >= effectiveThresholdPx && !isRefreshing) {
-      onRefresh();
-    }
-    setPullY(0);
+  const busy = isRefreshing || phase === "Refreshing" || phase === "RefreshComplete";
+  const drag = (distance: number) => {
+    if (!height || busy) return;
+    touch.current = Math.min(height, Math.max(0, distance));
+    const x = touch.current / height;
+    move(x === 1 ? range : height * (x - x * x + (x * x * x) / 3));
+    setPhase(x > 0 ? "Pulling" : "Idle");
   };
 
+  const release = (cancelled: boolean) => {
+    if (touch.current <= 0 || busy) return;
+    touch.current = 0;
+    if (!cancelled && position.current >= trigger) {
+      setPhase("ThresholdReached");
+    } else {
+      setPhase("Idle");
+    }
+  };
+
+  // Use a non-passive listener so normal upward scrolling remains native.
   useEffect(() => {
-    if (typeof window === "undefined") return;
-    const onWinMove = (e: PointerEvent) => {
-      if (startYRef.current === null || isRefreshing) return;
-      const delta = e.clientY - startYRef.current;
-      if (delta > 6 && window.scrollY <= 1) {
-        setPullY(Math.min(MAX_DRAG_PX, (delta - 6) * 0.48));
-      } else if (delta <= 0) {
-        setPullY(0);
-      }
+    const el = root.current!;
+    const preventScroll = (e: TouchEvent) => {
+      if (
+        pointer.current &&
+        e.touches.length === 1 &&
+        e.cancelable &&
+        (touch.current > 0 || e.touches[0].clientY > pointer.current.y)
+      )
+        e.preventDefault();
     };
-    const onWinUp = () => {
-      if (startYRef.current === null) return;
-      startYRef.current = null;
-      releasePull();
-    };
-    window.addEventListener("pointermove", onWinMove);
-    window.addEventListener("pointerup", onWinUp);
-    window.addEventListener("pointercancel", onWinUp);
-    return () => {
-      window.removeEventListener("pointermove", onWinMove);
-      window.removeEventListener("pointerup", onWinUp);
-      window.removeEventListener("pointercancel", onWinUp);
-    };
-  });
+    el.addEventListener("touchmove", preventScroll, { passive: false });
+    return () => el.removeEventListener("touchmove", preventScroll);
+  }, []);
 
-  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (isRefreshing || window.scrollY > 1 || e.button !== 0) return;
-    if (e.target instanceof Element && e.target.closest('[role="slider"], input, textarea, select')) {
-      return;
-    }
-    startYRef.current = e.clientY;
-  };
-
-  const handleWheel = (e: React.WheelEvent<HTMLDivElement>) => {
-    if (isRefreshing || window.scrollY > 1) return;
-    if (e.deltaY < 0 || pullYRef.current > 0) {
-      setPullY((prev) => Math.max(0, Math.min(MAX_DRAG_PX, prev - e.deltaY * 0.48)));
-      if (wheelTimerRef.current !== null) window.clearTimeout(wheelTimerRef.current);
-      wheelTimerRef.current = window.setTimeout(releasePull, 140);
-    }
-  };
-
-  const label = isRefreshing
-    ? resolvedTexts.refreshing
-    : pullY >= effectiveThresholdPx
-      ? resolvedTexts.release
-      : resolvedTexts.pulling;
-
+  const complete = current === "RefreshComplete";
+  const refreshing = current === "Refreshing";
+  const label = complete
+    ? resolvedTexts.complete
+    : refreshing
+      ? resolvedTexts.refreshing
+      : current === "ThresholdReached"
+        ? resolvedTexts.release
+        : resolvedTexts.pulling;
+  const extra = Math.max(0, offset - hold);
+  const size = (base: number) => (extra > 0 ? base + extra : base * visualProgress);
+  const radius = circleSize / 2;
+  const stroke = circleSize / 11;
+  const remaining = unit(offset / (hold || 1));
+  const ringScale = complete ? Math.max(0.9, remaining) : Math.max(2 / 3.5, visualProgress);
+  const alpha = complete
+    ? remaining
+    : current === "ThresholdReached"
+      ? 1
+      : refreshing || visualProgress > 0.6
+        ? unit(visualProgress * 2 - 1)
+        : 0;
   return (
     <div
+      ref={root}
       data-miuix-pull-to-refresh="true"
-      onPointerDown={handlePointerDown}
-      onWheel={handleWheel}
-      className={cn("relative touch-pan-y", className)}
+      onPointerDown={(e) => {
+        if (
+          busy ||
+          !e.isPrimary ||
+          e.button !== 0 ||
+          !atTop(e.target) ||
+          (e.target as Element).closest('[role="slider"],input,textarea,select')
+        )
+          return;
+        window.clearTimeout(wheelTimer.current);
+        const resume =
+          position.current > 0 && range > 0
+            ? height * (1 - Math.cbrt(1 - unit(position.current / range)))
+            : 0;
+        pointer.current = { id: e.pointerId, y: e.clientY - resume };
+      }}
+      onPointerMove={(e) => {
+        const start = pointer.current;
+        if (!start || start.id !== e.pointerId) return;
+        const delta = e.clientY - start.y;
+        if (delta <= 0 && !touch.current) return;
+        e.currentTarget.setPointerCapture(e.pointerId);
+        drag(delta);
+      }}
+      onPointerUp={(e) => {
+        if (pointer.current?.id !== e.pointerId) return;
+        pointer.current = null;
+        release(false);
+      }}
+      onPointerCancel={(e) => {
+        if (pointer.current?.id !== e.pointerId) return;
+        pointer.current = null;
+        release(true);
+      }}
+      onPointerLeave={(e) => {
+        if (!touch.current && pointer.current?.id === e.pointerId) pointer.current = null;
+      }}
+      onWheel={(e) => {
+        if (busy || pointer.current || !atTop(e.target) || (e.deltaY >= 0 && !touch.current)) return;
+        drag(touch.current - e.deltaY);
+        window.clearTimeout(wheelTimer.current);
+        wheelTimer.current = window.setTimeout(() => release(false), 140);
+      }}
+      className={cn("relative", className)}
       style={{ padding: contentPadding, ...style }}
     >
       <div
-        style={{
-          height: animatedOffset,
-          opacity: Math.min(1, animatedOffset / 24),
-        }}
-        className="flex flex-col items-center justify-center gap-2 overflow-hidden"
+        style={{ height: size(circleSize + 36) }}
+        className="flex flex-col items-center justify-center overflow-hidden"
       >
-        {isRefreshing ? (
-          <InfiniteProgressIndicator size={circleSize} color={color} />
-        ) : (
-          <div
-            style={{
-              width: circleSize,
-              height: Math.max(circleSize, Math.min(110, animatedOffset - 26)),
-              borderRadius: circleSize / 2,
-              border: `2px solid ${color}`,
-            }}
-            className="shrink-0"
+        <svg
+          aria-hidden
+          width={circleSize}
+          height={size(circleSize)}
+          className="shrink-0 overflow-visible"
+          style={{
+            opacity: complete
+              ? unit(remaining - 0.35)
+              : refreshing
+                ? unit((visualProgress - 0.2) / 0.8)
+                : unit(visualProgress - 0.2),
+          }}
+        >
+          <rect
+            x={radius * (1 - ringScale)}
+            y={0}
+            width={circleSize * ringScale}
+            height={circleSize * ringScale + extra}
+            rx={radius * ringScale}
+            stroke={color}
+            strokeWidth={stroke}
+            fill="none"
           />
-        )}
-        {label ? <span style={refreshTextStyle}>{label}</span> : null}
+          {refreshing && (
+            <circle cx={radius} cy={2 * stroke} r={stroke} fill={color}>
+              <animateTransform
+                attributeName="transform"
+                type="rotate"
+                from={`0 ${radius} ${radius}`}
+                to={`360 ${radius} ${radius}`}
+                dur="800ms"
+                repeatCount="indefinite"
+              />
+            </circle>
+          )}
+        </svg>
+        {label && <span style={{ ...refreshTextStyle, paddingTop: 6, opacity: alpha }}>{label}</span>}
       </div>
       {children}
     </div>
