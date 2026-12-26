@@ -1,3 +1,4 @@
+import { haptic } from "../utils/haptics";
 import React, { useRef, useState, type CSSProperties } from "react";
 import { useFolmeSpring } from "../anim/folmeSpring";
 import { BasicComponent, type BasicComponentColors } from "../basic/BasicComponent";
@@ -57,6 +58,7 @@ export function GlassDropdownPreference({
   const valueAlpha = useFolmeSpring(open ? 0 : 1, GlassMotion.default());
 
   const setExpanded = (next: boolean) => {
+    if (next && !open) haptic("context");
     setOpen(next);
     if (next) setPopupMounted(true);
     onExpandedChange?.(next);

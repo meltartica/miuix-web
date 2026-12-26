@@ -1,3 +1,4 @@
+import { haptic } from "../utils/haptics";
 import React from "react";
 import { useFolmeSpring } from "../anim/folmeSpring";
 import { cn } from "../utils/cn";
@@ -91,6 +92,7 @@ export function Checkbox({
 
   const handleClick = () => {
     if (isDisabled) return;
+    if (onClick || onCheckedChange) haptic(mixed ? "tick" : isActive ? "toggleOff" : "toggleOn");
     onClick?.();
     if (onCheckedChange) {
       onCheckedChange(resolvedState === "off");

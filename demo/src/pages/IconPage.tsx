@@ -289,6 +289,7 @@ const VisibleIconSection = React.memo(function VisibleIconSection({
                 onClick={() => onSelect(sym)}
                 onContextMenu={(e) => {
                   e.preventDefault();
+                  navigator.vibrate?.(15);
                   onCopy(sym.name);
                 }}
                 className="flex flex-col items-center rounded-[12px] px-1 py-2.5 transition-colors hover:bg-black/[0.04] dark:hover:bg-white/[0.06] cursor-pointer"

@@ -1,3 +1,4 @@
+import { haptic } from "../utils/haptics";
 import React, { useMemo, useState, type CSSProperties } from "react";
 import { BasicComponent, type BasicComponentColors } from "../basic/BasicComponent";
 import {
@@ -67,6 +68,7 @@ export function DropdownPreference({
 }: DropdownPreferenceProps) {
   const [open, setExpanded] = useState(false);
   const setOpen = (next: boolean) => {
+    if (next && !open) haptic("context");
     setExpanded(next);
     onExpandedChange?.(next);
   };

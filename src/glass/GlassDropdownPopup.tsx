@@ -1,3 +1,4 @@
+import { haptic } from "../utils/haptics";
 import React, { useState } from "react";
 import { type DropdownEntry } from "../basic/ListPopup";
 import { SymbolWeights } from "../icons/symbolDecoder";
@@ -203,6 +204,7 @@ export function GlassDropdownPopup({
               selected={item.selected}
               disabled={item.disabled}
               onClick={() => {
+                haptic("confirm");
                 item.onClick?.();
                 if (resolvedCollapse) onDismissRequest();
               }}
@@ -299,6 +301,7 @@ export function GlassIconDropdownMenu({
                   setSubmenuOpen(true);
                   return;
                 }
+                haptic("confirm");
                 item.onClick?.();
                 if (collapseOnSelection) handleDismiss();
               }}
@@ -337,6 +340,7 @@ export function GlassIconDropdownMenu({
                 selected={child.selected}
                 disabled={child.disabled || submenuParent.disabled}
                 onClick={() => {
+                  haptic("confirm");
                   child.onClick?.();
                   if (collapseOnSelection) handleDismiss();
                 }}

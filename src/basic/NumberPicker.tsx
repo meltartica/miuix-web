@@ -1,3 +1,4 @@
+import { haptic } from "../utils/haptics";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { defaultTextStyles } from "../theme/TextStyles";
 import { cn } from "../utils/cn";
@@ -171,6 +172,7 @@ export function NumberPicker({
   }, []);
 
   const setOffset = useCallback((next: number) => {
+    if (Math.round(next) !== Math.round(offsetRef.current)) haptic("tick");
     offsetRef.current = next;
     setTotalOffset(next);
   }, []);
@@ -188,11 +190,12 @@ export function NumberPicker({
       ? wrapIndex(curIdx + finalOffsetInt, count)
       : clamp(curIdx + finalOffsetInt, 0, count - 1);
     const newValue = first + newIndex * st;
-    setOffset(0);
+    offsetRef.current = 0;
+    setTotalOffset(0);
     if (newValue !== curVal) {
       onValueChangeRef.current(newValue);
     }
-  }, [setOffset]);
+  }, []);
 
   // Critically damped spring snap (dampingRatio = 1, stiffness = 400) matching upstream
   const animateSpringTo = useCallback(
@@ -430,15 +433,19 @@ export function NumberPicker({
     if (e.key === "ArrowUp" || e.key === "ArrowLeft") {
       e.preventDefault();
       if (currentIndex > 0) {
+        haptic("tick");
         onValueChange(minVal + (currentIndex - 1) * safeStep);
       } else if (wrapAround) {
+        haptic("tick");
         onValueChange(minVal + (itemCount - 1) * safeStep);
       }
     } else if (e.key === "ArrowDown" || e.key === "ArrowRight") {
       e.preventDefault();
       if (currentIndex < itemCount - 1) {
+        haptic("tick");
         onValueChange(minVal + (currentIndex + 1) * safeStep);
       } else if (wrapAround) {
+        haptic("tick");
         onValueChange(minVal);
       }
     }

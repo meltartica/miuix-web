@@ -1,3 +1,4 @@
+import { haptic } from "../utils/haptics";
 // Copyright 2026, compose-miuix-ui contributors
 // SPDX-License-Identifier: Apache-2.0
 // Unified portal ListPopup with viewport flip/clamp, group dividers, squircle clip,
@@ -351,6 +352,7 @@ export function ListPopup({
                             if (hasSubmenu && item.children) {
                               setSubmenu({ title: item.label, items: item.children });
                             } else {
+                              haptic("confirm");
                               item.onClick?.();
                               if (collapseOnSelection) onDismissRequest?.();
                             }
@@ -438,6 +440,7 @@ export function ListPopup({
                   isLast={idx === visibleSubmenu.items.length - 1}
                   dropdownColors={resolvedColors}
                   onClick={() => {
+                    haptic("confirm");
                     item.onClick?.();
                     if (collapseOnSelection) onDismissRequest?.();
                   }}

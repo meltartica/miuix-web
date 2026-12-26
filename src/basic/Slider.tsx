@@ -1,3 +1,4 @@
+import { haptic } from "../utils/haptics";
 import React, { useRef, useState } from "react";
 import { useFolmeSpring } from "../anim/folmeSpring";
 import { cn } from "../utils/cn";
@@ -160,7 +161,7 @@ function SliderTrack(props: TrackProps) {
     if (gesture.current) gesture.current.last = v;
     const atStep = keyPoints ? keyPoints.includes(v) : intervals > 0 || step > 0;
     if (hapticEffect !== "none" && (v === min || v === max || (hapticEffect === "step" && atStep)))
-      navigator.vibrate?.(5);
+      haptic(v === min || v === max ? "threshold" : "tick");
     if (isRange(props)) props.onValueChange(thumb === 0 ? [v, end] : [start, v]);
     else props.onValueChange(v);
   }

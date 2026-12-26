@@ -1,3 +1,4 @@
+import { haptic } from "../utils/haptics";
 import React from "react";
 import { useFolmeSpring } from "../anim/folmeSpring";
 import { cn } from "../utils/cn";
@@ -53,7 +54,12 @@ export function RadioButton({
       aria-label={ariaLabel}
       disabled={isDisabled}
       tabIndex={tabIndex}
-      onClick={() => !isDisabled && onClick?.()}
+      onClick={() => {
+        if (!isDisabled && onClick) {
+          haptic(selected ? "toggleOff" : "toggleOn");
+          onClick();
+        }
+      }}
       onPointerDown={e => { if (e.button === 0 && e.isPrimary) setPressed(true); }}
       onPointerUp={() => setPressed(false)}
       onPointerCancel={() => setPressed(false)}

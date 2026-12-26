@@ -1,3 +1,4 @@
+import { haptic } from "../utils/haptics";
 import React, { type CSSProperties } from "react";
 import {
   BasicComponent,
@@ -120,7 +121,10 @@ export function RadioButtonPreference({
       enabled={enabled}
       role={onClick ? "radio" : undefined}
       aria-checked={onClick ? selected : undefined}
-      onClick={onClick}
+      onClick={onClick && (() => {
+        haptic(selected ? "toggleOff" : "toggleOn");
+        onClick();
+      })}
       className={className}
       style={style}
     />

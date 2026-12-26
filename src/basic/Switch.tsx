@@ -1,3 +1,4 @@
+import { haptic } from "../utils/haptics";
 import React, { useRef, useState } from "react";
 import { MiuixSpringPresets, useFolmeSpring } from "../anim/folmeSpring";
 import { holdToggleFeedback } from "../utils/toggleFeedback";
@@ -61,7 +62,7 @@ export function Switch({
   const [pressed, setPressed] = useState(false);
   const [hovered, setHovered] = useState(false);
   const [dragFraction, setDragFraction] = useState<number | null>(null);
-  const dragStartRef = useRef<{ id: number; x: number; startFrac: number; position: number | null; isRtl: boolean } | null>(null);
+  const dragStartRef = useRef<{ id: number; x: number; startFrac: number; position: number | null; lastHaptic?: boolean; isRtl: boolean } | null>(null);
   const suppressClickRef = useRef(false);
 
   const targetFrac = dragFraction ?? Number(checked);
@@ -106,6 +107,7 @@ export function Switch({
         }
         if (isInteractive) {
           holdToggleFeedback(e.currentTarget);
+          haptic(checked ? "toggleOff" : "toggleOn");
           onCheckedChange?.(!checked);
         }
       }}
@@ -129,7 +131,12 @@ export function Switch({
         const dx = (e.clientX - drag.x) * (drag.isRtl ? -1 : 1);
         if (drag.position === null && Math.abs(dx) <= 4) return;
         const travel = TRAVEL_PX * e.currentTarget.getBoundingClientRect().width / e.currentTarget.offsetWidth;
+        const previous = drag.position ?? drag.startFrac;
         drag.position = Math.max(0, Math.min(1, drag.startFrac + dx / travel));
+        if (previous !== drag.position && (drag.position === 0 || drag.position === 1)) {
+          drag.lastHaptic = drag.position === 1;
+          haptic(drag.lastHaptic ? "toggleOn" : "toggleOff");
+        }
         setDragFraction(drag.position);
       }}
       onPointerUp={(e) => {
@@ -139,6 +146,9 @@ export function Switch({
         if (drag && drag.id === e.pointerId && drag.position !== null && isInteractive) {
           suppressClickRef.current = true;
           const next = drag.position >= 0.5;
+          if (drag.lastHaptic !== next && Math.abs(drag.position - drag.startFrac) >= 1 / TRAVEL_PX) {
+            haptic(next ? "toggleOn" : "toggleOff");
+          }
           if (next !== checked) onCheckedChange?.(next);
         }
       }}

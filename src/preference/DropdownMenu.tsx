@@ -1,3 +1,4 @@
+import { haptic } from "../utils/haptics";
 import { BasicComponent } from "../basic/BasicComponent";
 import React, { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import {
@@ -93,6 +94,7 @@ export function DropdownMenu({
   const [holdDown, setHoldDown] = useState(false);
   const open = controlledExpanded ?? internalOpen;
   const setOpen = (next: boolean) => {
+    if (next && !open) haptic("context");
     if (next) setHoldDown(true);
     setInternalOpen(next);
     onExpandedChange?.(next);
@@ -202,6 +204,7 @@ function IconDropdownMenuImpl({
   const [holdDown, setHoldDown] = useState(false);
   const open = controlledExpanded ?? internalOpen;
   const setOpen = (next: boolean) => {
+    if (next && !open) haptic("context");
     if (next) setHoldDown(true);
     setInternalOpen(next);
     onExpandedChange?.(next);

@@ -1,3 +1,4 @@
+import { haptic } from "../utils/haptics";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { cn } from "../utils/cn";
 
@@ -149,7 +150,7 @@ export function PullToRefresh({
     callbacks.current.onPullProgress?.(fullDragProgress);
   }, [fullDragProgress]);
   useEffect(() => {
-    if (current === "ThresholdReached") navigator.vibrate?.(8);
+    if (current === "ThresholdReached") haptic("threshold");
   }, [current]);
 
   function move(next: number) {
