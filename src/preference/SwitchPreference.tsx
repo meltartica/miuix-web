@@ -15,7 +15,6 @@ export interface SwitchPreferenceProps {
   switchColors?: SwitchColors;
   insideMargin?: CSSProperties["padding"];
   holdDownState?: boolean;
-  badge?: React.ReactNode;
   enabled?: boolean;
   className?: string;
   style?: CSSProperties;
@@ -55,14 +54,17 @@ export function SwitchPreference({
       className={className}
       style={style}
       endActions={
-        <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
-          {endActions}
-          <Switch
-            checked={checked}
-            onCheckedChange={onCheckedChange}
-            colors={switchColors}
-            disabled={!enabled}
-          />
+        <div className="flex items-center">
+          {endActions != null ? <div className="pe-2">{endActions}</div> : null}
+          <span aria-hidden="true" className="flex items-center" onClick={e => e.stopPropagation()}>
+            <Switch
+              checked={checked}
+              onCheckedChange={onCheckedChange}
+              colors={switchColors}
+              disabled={!enabled}
+              tabIndex={-1}
+            />
+          </span>
         </div>
       }
     />

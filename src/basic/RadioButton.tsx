@@ -1,4 +1,5 @@
 import React from "react";
+import { useFolmeSpring } from "../anim/folmeSpring";
 import { cn } from "../utils/cn";
 
 export interface RadioButtonColors {
@@ -20,10 +21,13 @@ export interface RadioButtonProps {
   colors?: RadioButtonColors;
   enabled?: boolean;
   disabled?: boolean;
+  tabIndex?: number;
   className?: string;
   style?: React.CSSProperties;
   "aria-label"?: string;
 }
+
+const EASING = "cubic-bezier(0.4, 0, 0.2, 1)";
 
 export function RadioButton({
   selected,
@@ -31,11 +35,14 @@ export function RadioButton({
   colors = RadioButtonDefaults.radioButtonColors(),
   enabled,
   disabled,
+  tabIndex,
   className,
   style,
   "aria-label": ariaLabel,
 }: RadioButtonProps) {
   const isDisabled = disabled ?? (enabled === false);
+  const [pressed, setPressed] = React.useState(false);
+  const scale = useFolmeSpring(pressed && !isDisabled ? 0.85 : 1, { damping: 0.99, stiffness: 986.96 });
   const strokeColor = isDisabled ? colors.disabledSelectedColor : colors.selectedColor;
 
   return (
@@ -45,15 +52,24 @@ export function RadioButton({
       aria-checked={selected}
       aria-label={ariaLabel}
       disabled={isDisabled}
+      tabIndex={tabIndex}
       onClick={() => !isDisabled && onClick?.()}
+      onPointerDown={e => { if (e.button === 0 && e.isPrimary) setPressed(true); }}
+      onPointerUp={() => setPressed(false)}
+      onPointerCancel={() => setPressed(false)}
+      onPointerLeave={() => setPressed(false)}
+      onKeyDown={e => { if (e.key === " " || e.key === "Enter") setPressed(true); }}
+      onKeyUp={() => setPressed(false)}
+      onBlur={() => setPressed(false)}
       style={style}
       className={cn(
-        "miuix-sink inline-flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-full transition-opacity duration-200",
+        "inline-flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-full",
         isDisabled ? "cursor-not-allowed" : "cursor-pointer",
         className,
       )}
     >
       <svg
+        aria-hidden="true"
         width="26"
         height="26"
         viewBox="0 0 56 56"
@@ -62,12 +78,21 @@ export function RadioButton({
         strokeWidth="7"
         strokeLinecap="round"
         strokeLinejoin="round"
-        className={cn(
-          "transition-all duration-200",
-          selected ? "opacity-100 scale-100" : "opacity-0 scale-75",
-        )}
+        style={{
+          opacity: selected ? 1 : 0,
+          transform: `scale(${scale})`,
+          transition: `opacity ${selected ? 10 : 150}ms ${EASING}`,
+        }}
       >
-        <path d="M 10.9 29 L 23.1 40.8 L 44 16" />
+        <path
+          d="M 10.9 29 L 23.1 40.8 L 44 16"
+          pathLength={1}
+          strokeDasharray="1"
+          strokeDashoffset={selected ? 0 : 1}
+          style={{
+            transition: `stroke-dashoffset 300ms ${EASING}`,
+          }}
+        />
       </svg>
     </button>
   );

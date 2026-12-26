@@ -1,6 +1,7 @@
 import React, { type CSSProperties } from "react";
 import { BasicComponent, type BasicComponentColors } from "../basic/BasicComponent";
 import { Checkbox, type CheckboxColors, type ToggleableState } from "../basic/Checkbox";
+import { StartActionSlot } from "./StartActionSlot";
 
 export type CheckboxLocation = "Start" | "End" | "start" | "end";
 
@@ -49,18 +50,22 @@ export function CheckboxPreference({
   style,
 }: CheckboxPreferenceProps) {
   const resolvedState: ToggleableState = state ?? (checked ? "on" : "off");
-  const toggle = () => onCheckedChange?.(resolvedState === "off");
+  const isInteractive = Boolean(onCheckedChange);
+  const toggle = isInteractive
+    ? () => onCheckedChange?.(resolvedState === "off")
+    : undefined;
   const isStart = checkboxLocation === "Start" || checkboxLocation === "start";
 
+  // Non-focusable visual indicator; row BasicComponent owns the single ARIA checkbox role.
   const control = (
-    <div onClick={(e) => e.stopPropagation()} className="flex items-center">
+    <span aria-hidden="true" className="pointer-events-none flex items-center">
       <Checkbox
         state={resolvedState}
-        onClick={toggle}
         colors={checkboxColors}
         disabled={!enabled}
+        tabIndex={-1}
       />
-    </div>
+    </span>
   );
 
   return (
@@ -71,30 +76,36 @@ export function CheckboxPreference({
       summaryColor={summaryColor}
       startAction={
         isStart ? (
-          <div className="flex items-center gap-3">
-            {control}
-            {startAction}
+          <div className="flex items-center">
+            <StartActionSlot endSpacing={5}>{control}</StartActionSlot>
+            <StartActionSlot endSpacing={5}>{startAction}</StartActionSlot>
           </div>
         ) : (
-          startAction
+          <StartActionSlot endSpacing={5}>{startAction}</StartActionSlot>
         )
       }
       endActions={
         !isStart ? (
-          <div className="flex items-center gap-2">
-            {endActions}
+          <div className="flex items-center">
+            {endActions != null ? <div className="pe-2">{endActions}</div> : null}
             {control}
           </div>
         ) : (
-          endActions
+          endActions != null ? <div className="pe-2">{endActions}</div> : undefined
         )
       }
       bottomAction={bottomAction}
       insideMargin={insideMargin}
       holdDownState={holdDownState}
       enabled={enabled}
-      role="checkbox"
-      aria-checked={resolvedState === "indeterminate" ? "mixed" : resolvedState === "on"}
+      role={isInteractive ? "checkbox" : undefined}
+      aria-checked={
+        isInteractive
+          ? resolvedState === "indeterminate"
+            ? "mixed"
+            : resolvedState === "on"
+          : undefined
+      }
       onClick={toggle}
       className={className}
       style={style}

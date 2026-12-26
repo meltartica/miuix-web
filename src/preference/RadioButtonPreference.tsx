@@ -5,6 +5,7 @@ import {
   type BasicComponentColors,
 } from "../basic/BasicComponent";
 import { RadioButton, type RadioButtonColors } from "../basic/RadioButton";
+import { StartActionSlot } from "./StartActionSlot";
 
 export type RadioButtonLocation = "Start" | "End" | "start" | "end";
 
@@ -27,12 +28,12 @@ export const RadioButtonPreferenceDefaults = {
     titleColor: overrides?.titleColor ?? BasicComponentDefaults.titleColor(),
     selectedTitleColor: overrides?.selectedTitleColor ?? {
       color: "var(--miuix-primary)",
-      disabledColor: "var(--miuix-disabled-primary)",
+      disabledColor: "var(--miuix-disabled-on-secondary-variant)",
     },
     summaryColor: overrides?.summaryColor ?? BasicComponentDefaults.summaryColor(),
     selectedSummaryColor: overrides?.selectedSummaryColor ?? {
       color: "var(--miuix-primary)",
-      disabledColor: "var(--miuix-disabled-primary)",
+      disabledColor: "var(--miuix-disabled-on-secondary-variant)",
     },
   }),
 };
@@ -75,15 +76,16 @@ export function RadioButtonPreference({
   const resolvedColors = colors ?? RadioButtonPreferenceDefaults.radioButtonPreferenceColors();
   const isStart = radioButtonLocation === "Start" || radioButtonLocation === "start";
 
+  // Non-focusable indicator; row BasicComponent owns the single ARIA radio role.
   const control = (
-    <div onClick={(e) => e.stopPropagation()} className="flex items-center">
+    <span aria-hidden="true" className="flex items-center">
       <RadioButton
         selected={selected}
-        onClick={onClick}
         colors={radioButtonColors}
         disabled={!enabled}
+        tabIndex={-1}
       />
-    </div>
+    </span>
   );
 
   return (
@@ -94,30 +96,30 @@ export function RadioButtonPreference({
       summaryColor={selected ? resolvedColors.selectedSummaryColor : resolvedColors.summaryColor}
       startAction={
         isStart ? (
-          <div className="flex items-center gap-3">
-            {control}
-            {startAction}
+          <div className="flex items-center">
+            <StartActionSlot endSpacing={5}>{control}</StartActionSlot>
+            <StartActionSlot endSpacing={5}>{startAction}</StartActionSlot>
           </div>
         ) : (
-          startAction
+          <StartActionSlot endSpacing={5}>{startAction}</StartActionSlot>
         )
       }
       endActions={
         !isStart ? (
-          <div className="flex items-center gap-2">
-            {endActions}
+          <div className="flex items-center">
+            {endActions != null ? <div className="pe-2">{endActions}</div> : null}
             {control}
           </div>
         ) : (
-          endActions
+          endActions != null ? <div className="pe-2">{endActions}</div> : undefined
         )
       }
       bottomAction={bottomAction}
       insideMargin={insideMargin}
       holdDownState={holdDownState}
       enabled={enabled}
-      role="radio"
-      aria-checked={selected}
+      role={onClick ? "radio" : undefined}
+      aria-checked={onClick ? selected : undefined}
       onClick={onClick}
       className={className}
       style={style}

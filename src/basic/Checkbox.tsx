@@ -1,4 +1,5 @@
 import React from "react";
+import { useFolmeSpring } from "../anim/folmeSpring";
 import { cn } from "../utils/cn";
 
 export type ToggleableState = "on" | "off" | "indeterminate";
@@ -40,10 +41,15 @@ export interface CheckboxProps {
   colors?: CheckboxColors;
   enabled?: boolean;
   disabled?: boolean;
+  tabIndex?: number;
   className?: string;
   style?: React.CSSProperties;
   "aria-label"?: string;
 }
+
+const CHECK_PATH = "M5 9.4 L10.3 14.9 L17.9 5.1";
+const INDETERMINATE_PATH = "M5 11.5 L11.5 11.5 L17.9 11.5";
+const EASING = "cubic-bezier(0.4, 0, 0.2, 1)";
 
 export function Checkbox({
   checked,
@@ -54,6 +60,7 @@ export function Checkbox({
   colors = CheckboxDefaults.checkboxColors(),
   enabled,
   disabled,
+  tabIndex,
   className,
   style,
   "aria-label": ariaLabel,
@@ -62,6 +69,9 @@ export function Checkbox({
   const resolvedState: ToggleableState =
     state ?? (indeterminate ? "indeterminate" : checked ? "on" : "off");
   const isActive = resolvedState !== "off";
+  const [pressed, setPressed] = React.useState(false);
+  const scale = useFolmeSpring(pressed && !isDisabled ? 0.85 : 1, { damping: 0.99, stiffness: 986.96 });
+  const mixed = resolvedState === "indeterminate";
 
   const backgroundColor = isActive
     ? isDisabled
@@ -94,36 +104,59 @@ export function Checkbox({
       aria-checked={resolvedState === "indeterminate" ? "mixed" : resolvedState === "on"}
       aria-label={ariaLabel}
       disabled={isDisabled}
+      tabIndex={tabIndex}
       onClick={handleClick}
+      onPointerDown={e => { if (e.button === 0 && e.isPrimary) setPressed(true); }}
+      onPointerUp={() => setPressed(false)}
+      onPointerCancel={() => setPressed(false)}
+      onPointerLeave={() => setPressed(false)}
+      onKeyDown={e => { if (e.key === " " || e.key === "Enter") setPressed(true); }}
+      onKeyUp={() => setPressed(false)}
+      onBlur={() => setPressed(false)}
       className={cn(
-        "miuix-sink inline-flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-full transition-colors duration-200",
+        "inline-flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-full",
         isDisabled ? "cursor-not-allowed" : "cursor-pointer",
         className,
       )}
       style={{
         backgroundColor,
+        transform: scale === 1 ? undefined : `scale(${scale})`,
+        transition: `background-color 300ms ${EASING}`,
         ...style,
       }}
     >
-      {resolvedState === "on" ? (
-        <svg
-          width="15"
-          height="15"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke={foregroundColor}
-          strokeWidth="3"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <path d="M5 12.5 9.5 17 19 7.5" />
-        </svg>
-      ) : resolvedState === "indeterminate" ? (
-        <span
-          className="h-[2.5px] w-[11px] rounded-full"
-          style={{ backgroundColor: foregroundColor }}
+      <svg
+        aria-hidden="true"
+        width="100%"
+        height="100%"
+        viewBox="0 0 23 23"
+        fill="none"
+        stroke={foregroundColor}
+        strokeWidth={2.07}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        style={{
+          opacity: isActive ? 1 : 0,
+          transition: `opacity ${isActive ? 10 : 150}ms ${EASING}, stroke 300ms ${EASING}`,
+        }}
+      >
+        <path
+          d={mixed ? INDETERMINATE_PATH : CHECK_PATH}
+          pathLength={1}
+          strokeDasharray={isActive ? "0.617 1" : "0 1"}
+          strokeDashoffset={isActive ? -0.186 : -0.1}
+          style={{
+            // Kotlin trims [0.186, 0.803], briefly reaching 0.85 at 200 ms.
+            transition: [
+              `d ${mixed ? 200 : 150}ms ${EASING}`,
+              isActive ? `stroke-dashoffset 200ms ${EASING}` : "stroke-dashoffset 300ms linear",
+              isActive
+                ? "stroke-dasharray 300ms linear(0, 1.0762 66.667%, 1.057 75%, 1.017 83.333%, 1)"
+                : "stroke-dasharray 300ms linear",
+            ].join(", "),
+          }}
         />
-      ) : null}
+      </svg>
     </button>
   );
 }

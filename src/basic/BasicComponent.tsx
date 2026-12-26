@@ -1,4 +1,5 @@
 import React from "react";
+import { holdToggleFeedback } from "../utils/toggleFeedback";
 import { cn } from "../utils/cn";
 
 export interface BasicComponentColors {
@@ -8,13 +9,13 @@ export interface BasicComponentColors {
 
 export const BasicComponentDefaults = {
   InsideMargin: "16px",
-  titleColor: (): BasicComponentColors => ({
-    color: "var(--miuix-on-background)",
-    disabledColor: "var(--miuix-disabled-on-secondary-variant)",
+  titleColor: (overrides?: Partial<BasicComponentColors>): BasicComponentColors => ({
+    color: overrides?.color ?? "var(--miuix-on-background)",
+    disabledColor: overrides?.disabledColor ?? "var(--miuix-disabled-on-secondary-variant)",
   }),
-  summaryColor: (): BasicComponentColors => ({
-    color: "var(--miuix-on-surface-variant-summary)",
-    disabledColor: "var(--miuix-disabled-on-secondary-variant)",
+  summaryColor: (overrides?: Partial<BasicComponentColors>): BasicComponentColors => ({
+    color: overrides?.color ?? "var(--miuix-on-surface-variant-summary)",
+    disabledColor: overrides?.disabledColor ?? "var(--miuix-disabled-on-secondary-variant)",
   }),
 };
 
@@ -58,6 +59,7 @@ export function BasicComponent({
   children,
 }: BasicComponentProps) {
   const isInteractive = Boolean(onClick);
+  const toggleFeedback = isInteractive && enabled && (role === "radio" || role === "switch");
   const resolvedTitleColor = enabled ? titleColor.color : titleColor.disabledColor;
   const resolvedSummaryColor = enabled ? summaryColor.color : summaryColor.disabledColor;
 
@@ -68,12 +70,16 @@ export function BasicComponent({
       aria-checked={ariaChecked}
       aria-disabled={isInteractive && !enabled ? true : undefined}
       tabIndex={isInteractive && enabled ? 0 : undefined}
-      onClick={() => enabled && onClick?.()}
+      onClick={e => {
+        if (toggleFeedback) holdToggleFeedback(e.currentTarget);
+        if (enabled) onClick?.();
+      }}
       onKeyDown={
         isInteractive
           ? (e) => {
               if (enabled && (e.key === "Enter" || e.key === " ")) {
                 e.preventDefault();
+                if (toggleFeedback) holdToggleFeedback(e.currentTarget);
                 onClick?.();
               }
             }
@@ -81,8 +87,10 @@ export function BasicComponent({
       }
       style={{ padding: insideMargin, ...style }}
       className={cn(
-        "flex min-h-[56px] w-full flex-col justify-center text-left select-none",
-        isInteractive && enabled && "cursor-pointer hover:bg-black/[0.025] active:bg-black/[0.04] dark:hover:bg-white/[0.03] dark:active:bg-white/[0.05]",
+        "flex min-h-[56px] w-full flex-col justify-center text-start select-none",
+        isInteractive && enabled && (toggleFeedback
+          ? "miuix-toggle-feedback cursor-pointer"
+          : "cursor-pointer hover:bg-black/[0.025] active:bg-black/[0.04] dark:hover:bg-white/[0.03] dark:active:bg-white/[0.05]"),
         holdDownState && enabled && "bg-black/[0.03] dark:bg-white/[0.04]",
         !enabled && "cursor-not-allowed",
         className,
@@ -97,7 +105,7 @@ export function BasicComponent({
               {title !== undefined ? (
                 <div
                   style={{ color: resolvedTitleColor }}
-                  className="text-[17px] font-medium"
+                  className="text-[17px] font-medium leading-[23px]"
                 >
                   {title}
                 </div>
@@ -105,7 +113,7 @@ export function BasicComponent({
               {summary !== undefined ? (
                 <div
                   style={{ color: resolvedSummaryColor }}
-                  className="text-[14px]"
+                  className="text-[14px] leading-[19px]"
                 >
                   {summary}
                 </div>
@@ -115,7 +123,7 @@ export function BasicComponent({
         </div>
 
         {endActions ? (
-          <div className="flex shrink-0 items-center justify-end">{endActions}</div>
+          <div className="flex max-w-[60%] shrink-0 items-center justify-end">{endActions}</div>
         ) : null}
       </div>
 

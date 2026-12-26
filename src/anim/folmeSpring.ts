@@ -48,6 +48,16 @@ export const MiuixSpringPresets = {
   SheetSlide: { damping: 0.9, response: 0.38, precision: 0.00005 } satisfies FolmeSpringConfig,
   /** Glass BottomSheet drag settle: folmeSpring(0.85f, 0.35f) */
   GlassSheetSettle: { damping: 0.85, response: 0.35 } satisfies FolmeSpringConfig,
+  /** Dialog centered enter/alpha: folmeSpring(0.8f, 0.3f, 0.001f) */
+  DialogCenteredEnter: { damping: 0.8, response: 0.3, precision: 0.001 } satisfies FolmeSpringConfig,
+  /** Glass Dialog bottom-attached enter: folmeSpring(0.84f, 0.3f, 0.001f) */
+  GlassDialogEnter: { damping: 0.84, response: 0.3, precision: 0.001 } satisfies FolmeSpringConfig,
+  /** Default Dialog bottom-attached enter: folmeSpring(0.82f, 0.3f, 0.001f) */
+  DefaultDialogEnter: { damping: 0.82, response: 0.3, precision: 0.001 } satisfies FolmeSpringConfig,
+  /** Glass Dialog bottom-attached exit: folmeSpring(0.97f, 0.33f, 0.001f) */
+  GlassDialogExit: { damping: 0.97, response: 0.33, precision: 0.001 } satisfies FolmeSpringConfig,
+  /** Glass Dialog interrupted exit: folmeSpring(0.97f, 0.45f, 0.001f) */
+  GlassDialogExitInterrupted: { damping: 0.97, response: 0.45, precision: 0.001 } satisfies FolmeSpringConfig,
   /** Default smooth UI spring */
   Default: { damping: 0.85, response: 0.32 } satisfies FolmeSpringConfig,
 } as const;
@@ -59,6 +69,7 @@ export const MiuixSpringPresets = {
 export function useFolmeSpring(
   target: number,
   config: FolmeSpringConfig = MiuixSpringPresets.Default,
+  snap = false,
 ): number {
   const [value, setValue] = useState(target);
   const posRef = useRef(target);
@@ -68,22 +79,47 @@ export function useFolmeSpring(
   const lastTimeRef = useRef<number | null>(null);
 
   const damping = config.damping ?? 0.85;
-  const response = config.response ?? 0.32;
+  const response = Math.max(0.001, config.response ?? 0.32);
   const stiffness =
     config.stiffness ?? ((2 * Math.PI) / response) ** 2;
   const angularFreq = Math.sqrt(stiffness);
   const dampingCoeff = 2 * damping * angularFreq;
   const precision = config.precision ?? 0.001;
 
+  const stiffnessRef = useRef(stiffness);
+  const dampingCoeffRef = useRef(dampingCoeff);
+  const precisionRef = useRef(precision);
+
   targetRef.current = target;
+  stiffnessRef.current = stiffness;
+  dampingCoeffRef.current = dampingCoeff;
+  precisionRef.current = precision;
+
+  useEffect(() => {
+    return () => {
+      if (rafRef.current !== null) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
 
+    if (snap) {
+      if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+      posRef.current = target;
+      velRef.current = 0;
+      setValue(target);
+      return;
+    }
+
     // Already settled at target
     if (
-      Math.abs(posRef.current - targetRef.current) < precision &&
-      Math.abs(velRef.current) < precision
+      Math.abs(posRef.current - targetRef.current) < precisionRef.current &&
+      Math.abs(velRef.current) < precisionRef.current
     ) {
       if (posRef.current !== targetRef.current) {
         posRef.current = targetRef.current;
@@ -92,6 +128,7 @@ export function useFolmeSpring(
       return;
     }
 
+    if (rafRef.current !== null) return;
     lastTimeRef.current = null;
 
     const tick = (now: number) => {
@@ -105,19 +142,24 @@ export function useFolmeSpring(
       lastTimeRef.current = now;
       // Sub-step large frames for numerical stability
       const dt = Math.min(rawDt, 0.032);
-      const subSteps = dt > 0.016 ? 2 : 1;
+      // Fast springs need smaller steps to keep semi-implicit Euler stable.
+      const rate = Math.max(62.5, 2 * Math.sqrt(stiffnessRef.current), dampingCoeffRef.current);
+      const subSteps = Math.max(1, Math.ceil(dt * rate));
       const stepDt = dt / subSteps;
+      const k = stiffnessRef.current;
+      const c = dampingCoeffRef.current;
+      const eps = precisionRef.current;
 
       for (let s = 0; s < subSteps; s++) {
         const disp = targetRef.current - posRef.current;
-        const accel = stiffness * disp - dampingCoeff * velRef.current;
+        const accel = k * disp - c * velRef.current;
         velRef.current += accel * stepDt;
         posRef.current += velRef.current * stepDt;
       }
 
       if (
-        Math.abs(targetRef.current - posRef.current) < precision &&
-        Math.abs(velRef.current) < precision
+        Math.abs(targetRef.current - posRef.current) < eps &&
+        Math.abs(velRef.current) < eps
       ) {
         posRef.current = targetRef.current;
         velRef.current = 0;
@@ -130,17 +172,8 @@ export function useFolmeSpring(
       rafRef.current = requestAnimationFrame(tick);
     };
 
-    if (rafRef.current === null) {
-      rafRef.current = requestAnimationFrame(tick);
-    }
+    rafRef.current = requestAnimationFrame(tick);
+  }, [target, stiffness, dampingCoeff, precision, snap]);
 
-    return () => {
-      if (rafRef.current !== null) {
-        cancelAnimationFrame(rafRef.current);
-        rafRef.current = null;
-      }
-    };
-  }, [target, stiffness, dampingCoeff, precision]);
-
-  return value;
+  return snap ? target : value;
 }
