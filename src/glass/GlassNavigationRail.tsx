@@ -1,3 +1,7 @@
+import { GlassNavigationIndicator } from "./GlassNavigationIndicator";
+import { GlassMotion } from "./GlassMotion";
+import { getNavigationDragTargetSprings, navigationDragTarget, navigationDragWidth, navigationIndicatorBounds, type NavigationDragTarget } from "./NavigationDragTarget";
+import { NavigationRailInteraction } from "./NavigationRailInteraction";
 import React, { createContext, useContext, useState } from "react";
 import { useFolmeSpring } from "../anim/folmeSpring";
 import { cubicBezierY } from "../nav/NavEasing";
@@ -144,12 +148,12 @@ export function GlassNavigationRailItem({
       disabled={!enabled}
       onClick={onClick}
       style={{
-        backgroundColor: selected && (expanded || !row.secondary) ? indicatorBg : undefined,
+        backgroundColor: selected && expanded ? indicatorBg : undefined,
         color: selected ? selectedColor : "var(--miuix-on-surface)",
       }}
       className={cn(
         "relative flex size-full items-center rounded-full text-[16px] font-normal transition-colors",
-        enabled ? "cursor-pointer hover:bg-black/[0.04] dark:hover:bg-white/[0.06]" : "cursor-not-allowed",
+        enabled ? expanded ? "cursor-pointer hover:bg-black/[0.04] dark:hover:bg-white/[0.06]" : "cursor-pointer" : "cursor-not-allowed",
         className,
       )}
     >
@@ -244,12 +248,14 @@ export function GlassNavigationRail({
 
   const host = React.useRef<HTMLDivElement>(null);
   const panel = React.useRef<HTMLDivElement>(null);
-  const press = React.useRef<{ id: number; x: number; y: number; horizontal: boolean } | null>(null);
-  const [pressed, setPressed] = useState<string>();
+  const press = React.useRef<{ id: number; x: number; y: number; horizontal: boolean; index: number; position: number; grab: number; lastX: number; dragging: boolean; rtl: boolean } | null>(null);
+  const [pressed, setPressed] = useState<number>();
+  const [drag, setDrag] = useState<NavigationDragTarget>();
   const suppressClick = React.useRef(false);
   const cancelPress = () => {
     press.current = null;
     setPressed(undefined);
+    setDrag(undefined);
   };
   const primary = children != null ? React.Children.toArray(children) : (items ?? []).map(renderItem);
   const labels = primary.map(child => React.isValidElement<GlassNavigationRailItemProps>(child) ? child.props.label : "");
@@ -289,6 +295,52 @@ export function GlassNavigationRail({
   const total = slots.reduce((a, b) => a + b, 0);
   const capsule = Math.min(leading + total + 3, Math.max(192, sizes.width - 162), sizes.width);
   const ratio = Math.max(0, capsule - leading - 3) / (total || 1);
+  const widths = slots.map(width => width * ratio);
+  const interaction = new NavigationRailInteraction(widths, leading, 3);
+  const selected = primary.findIndex(child =>
+    React.isValidElement<GlassNavigationRailItemProps>(child) && child.props.selected);
+  const active = pressed ?? selected;
+  const slotStart = (index: number) => leading + widths.slice(0, index).reduce((a, b) => a + b, 0);
+  const left = slotStart(Math.max(active, 0));
+  const right = left + (widths[active] ?? 0);
+  const previous = React.useRef(left);
+  const springs = drag ? getNavigationDragTargetSprings(drag) : {
+    leftSpring: GlassMotion.edgeSpring(left <= previous.current),
+    rightSpring: GlassMotion.edgeSpring(left > previous.current),
+  };
+  const animatedLeft = useFolmeSpring(drag?.left ?? left, springs.leftSpring);
+  const animatedRight = useFolmeSpring(drag?.right ?? right, springs.rightSpring);
+  React.useLayoutEffect(() => { previous.current = animatedLeft; }, [animatedLeft]);
+  const bounds = navigationIndicatorBounds(animatedLeft, animatedRight, capsule, leading, 3);
+
+  function advance(event: React.PointerEvent<HTMLDivElement>) {
+    const down = press.current;
+    if (!down || down.id !== event.pointerId || !widths.length) return;
+    const dx = Math.abs(event.clientX - down.x);
+    const dy = Math.abs(event.clientY - down.y);
+    if (!down.dragging && Math.max(dx, dy) > 8) {
+      suppressClick.current = true;
+      if (!down.horizontal || dy > dx) return cancelPress();
+      down.dragging = true;
+    }
+    if (!down.horizontal) return;
+    const tab = event.currentTarget.querySelectorAll('[role="tab"]')[down.index];
+    if (!tab) return cancelPress();
+    const scale = widths[down.index] / Math.max(1, tab.getBoundingClientRect().width);
+    const delta = (event.clientX - down.lastX) * scale * (down.rtl ? -1 : 1);
+    down.lastX = event.clientX;
+    down.position += delta;
+    const index = interaction.indexAtPosition(down.position);
+    if (down.dragging && delta !== 0) {
+      setDrag(navigationDragTarget(down.position - down.grab,
+        navigationDragWidth(down.position - leading, widths), leading - 3,
+        capsule, delta, index !== down.index));
+      down.index = index;
+      setPressed(index);
+    }
+    return index;
+  }
+
   const rowTop = (expandable ? 64 : 12) + sizes.headerHeight;
   const dividerTop = rowTop + 46 * primary.length;
   const settled = expanded && height === 1 && progress === 1;
@@ -303,7 +355,7 @@ export function GlassNavigationRail({
   let lastWidth = 0;
 
   function renderItem(item: NavigationItem) {
-    return <GlassNavigationRailItem key={item.id} selected={item.id === (pressed ?? selectedId)}
+    return <GlassNavigationRailItem key={item.id} selected={item.id === selectedId}
       onClick={() => onSelect?.(item.id)} icon={item.icon} label={item.label}
       badge={item.badge} enabled={item.enabled} />;
   }
@@ -334,37 +386,51 @@ export function GlassNavigationRail({
           <div ref={panel} role="tablist" aria-orientation={expanded ? "vertical" : "horizontal"}
             className="absolute inset-0 overflow-x-hidden overscroll-contain touch-pan-y no-scrollbar"
             onPointerDown={event => {
-              if (children != null || !event.isPrimary || event.button !== 0) return;
+              if (!event.isPrimary || event.button !== 0) return;
+              suppressClick.current = false;
               const tab = (event.target as Element).closest<HTMLButtonElement>('[role="tab"]');
               if (!tab || tab.disabled) return;
-              suppressClick.current = false;
-              press.current = { id: event.pointerId, x: event.clientX, y: event.clientY, horizontal: !expanded };
+              const index = Array.from(event.currentTarget.querySelectorAll('[role="tab"]')).indexOf(tab);
+              if (index < 0 || index >= widths.length) return;
+              const rect = tab.getBoundingClientRect();
+              const rtl = getComputedStyle(tab).direction === "rtl";
+              const grab = (rtl ? rect.right - event.clientX : event.clientX - rect.left)
+                * widths[index] / Math.max(1, rect.width);
+              press.current = { id: event.pointerId, x: event.clientX, y: event.clientY,
+                horizontal: !expanded, index, grab, position: slotStart(index) + grab,
+                lastX: event.clientX, dragging: false, rtl };
               tab.setPointerCapture(event.pointerId);
-              if (!expanded) setPressed(items?.[Array.from(event.currentTarget.querySelectorAll('[role="tab"]')).indexOf(tab)]?.id);
+              if (!expanded) setPressed(index);
             }}
-            onPointerMove={event => {
-              const down = press.current;
-              if (!down || down.id !== event.pointerId) return;
-              const dx = Math.abs(event.clientX - down.x);
-              const dy = Math.abs(event.clientY - down.y);
-              if (Math.max(dx, dy) < 8) return;
-              suppressClick.current = true;
-              if (!down.horizontal || dy > dx) return cancelPress();
-              const tabs = event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]');
-              const index = items?.findIndex((_, i) => event.clientX <= tabs[i].getBoundingClientRect().right) ?? -1;
-              const item = items?.[index < 0 ? items.length - 1 : index];
-              if (item?.enabled !== false) setPressed(item?.id);
-            }}
+            onPointerMove={advance}
             onPointerCancel={cancelPress}
+            onLostPointerCapture={cancelPress}
             onPointerUp={event => {
               if (press.current?.id !== event.pointerId) return;
-              if (suppressClick.current && pressed) onSelect?.(pressed);
+              const index = advance(event);
+              if (index !== undefined) {
+                suppressClick.current = true;
+                const child = primary[index];
+                if (React.isValidElement<GlassNavigationRailItemProps>(child) && child.props.enabled !== false) {
+                  child.props.onClick?.();
+                }
+              }
               cancelPress();
             }}
             onClickCapture={event => {
               if (suppressClick.current && event.detail > 0) event.stopPropagation();
             }}
             style={{ overflowY: settled ? "auto" : "hidden", clipPath: `inset(${(rowTop - 4) * progress}px 0 0)` }}>
+            {!expanded && active >= 0 && (
+              <GlassNavigationIndicator pressed={pressed !== undefined} height={38}
+                className="pointer-events-none absolute"
+                style={{
+                  insetInlineStart: mix(bounds.start, 12, progress),
+                  top: mix(3, rowTop + 46 * active, progress),
+                  width: `calc(${progress * 100}% + ${mix(bounds.end - bounds.start, -24, progress)}px)`,
+                  height: mix(38, 42, progress),
+                }} />
+            )}
             {primary.map((child, i) => {
               lastStart = start;
               lastWidth = slots[i] * ratio;
