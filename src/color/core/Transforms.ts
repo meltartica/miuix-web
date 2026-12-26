@@ -167,6 +167,15 @@ export function rgb01ToCss(r: number, g: number, b: number, alpha = 1): string {
   return `rgba(${ri}, ${gi}, ${bi}, ${Number(a.toFixed(4))})`;
 }
 
+/** Alpha of the hex and comma-separated RGB formats supported by the picker. */
+export function parseCssAlpha(color: string): number {
+  const value = color.trim();
+  if (/^#[\da-f]{4}$/i.test(value)) return parseInt(value[4], 16) / 15;
+  if (/^#[\da-f]{8}$/i.test(value)) return parseInt(value.slice(7), 16) / 255;
+  const alpha = value.match(/^rgba?\([^,]+,[^,]+,[^,]+,\s*([\d.]+)(%)?\s*\)$/i);
+  return alpha ? clamp01(Number(alpha[1]) / (alpha[2] ? 100 : 1)) : 1;
+}
+
 export function parseCssColorToRgb01(color: string): RgbTuple {
   const trimmed = color.trim();
   if (trimmed.startsWith("#")) {
@@ -294,6 +303,7 @@ export const Transforms = {
   },
 
   srgbToOkhsv(r: number, g: number, b: number): OkHsvTuple {
+    if (r === 0 && g === 0 && b === 0) return [0, 0, 0];
     const lab = linearSrgbToOklab(
       srgbTransferFunctionInv(r),
       srgbTransferFunctionInv(g),
@@ -331,6 +341,7 @@ export const Transforms = {
   },
 
   okhsvToSrgb(h: number, s: number, v: number): RgbTuple {
+    if (v === 0) return [0, 0, 0];
     const angle = 2 * Math.PI * h;
     const a = Math.cos(angle);
     const b = Math.sin(angle);

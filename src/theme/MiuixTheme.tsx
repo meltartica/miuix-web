@@ -205,12 +205,12 @@ export function MiuixTheme({
 
   const colorScheme = useMemo(() => {
     if (colors) return colors;
-    if (isDynamicColor || keyColor) {
+    if (isDynamicColor) {
       return monetColorScheme({
-        keyColor: keyColor ?? "#3482FF",
+        keyColor: keyColor ?? "#6750A4",
         dark: resolvedDark,
-        paletteStyle,
-        colorSpec,
+        paletteStyle: keyColor == null ? "TonalSpot" : paletteStyle,
+        colorSpec: keyColor == null ? "Spec2021" : colorSpec,
       });
     }
     return resolvedDark
@@ -232,47 +232,92 @@ export function MiuixTheme({
     [textStylesProp],
   );
 
-  useEffect(() => {
-    if (!applyToDocument || typeof document === "undefined") return;
-    document.documentElement.classList.toggle("dark", resolvedDark);
-    const rootStyle = document.documentElement.style;
-    const cssVarKeys: Array<[string, keyof MiuixColors]> = [
+  // All 53 upstream `Colors` tokens mapped to `--miuix-*` CSS custom properties.
+  const cssVarEntries = useMemo<Array<[string, keyof MiuixColors]>>(
+    () => [
       ["--miuix-primary", "primary"],
       ["--miuix-on-primary", "onPrimary"],
       ["--miuix-primary-variant", "primaryVariant"],
+      ["--miuix-on-primary-variant", "onPrimaryVariant"],
+      ["--miuix-error", "error"],
+      ["--miuix-on-error", "onError"],
+      ["--miuix-error-container", "errorContainer"],
+      ["--miuix-on-error-container", "onErrorContainer"],
+      ["--miuix-disabled-primary", "disabledPrimary"],
+      ["--miuix-disabled-on-primary", "disabledOnPrimary"],
+      ["--miuix-disabled-primary-button", "disabledPrimaryButton"],
+      ["--miuix-disabled-on-primary-button", "disabledOnPrimaryButton"],
+      ["--miuix-disabled-primary-slider", "disabledPrimarySlider"],
       ["--miuix-primary-container", "primaryContainer"],
       ["--miuix-on-primary-container", "onPrimaryContainer"],
       ["--miuix-secondary", "secondary"],
       ["--miuix-on-secondary", "onSecondary"],
+      ["--miuix-secondary-variant", "secondaryVariant"],
+      ["--miuix-on-secondary-variant", "onSecondaryVariant"],
+      ["--miuix-disabled-secondary", "disabledSecondary"],
+      ["--miuix-disabled-on-secondary", "disabledOnSecondary"],
+      ["--miuix-disabled-secondary-variant", "disabledSecondaryVariant"],
+      ["--miuix-disabled-on-secondary-variant", "disabledOnSecondaryVariant"],
       ["--miuix-secondary-container", "secondaryContainer"],
       ["--miuix-on-secondary-container", "onSecondaryContainer"],
+      ["--miuix-secondary-container-variant", "secondaryContainerVariant"],
+      ["--miuix-on-secondary-container-variant", "onSecondaryContainerVariant"],
       ["--miuix-tertiary-container", "tertiaryContainer"],
       ["--miuix-on-tertiary-container", "onTertiaryContainer"],
+      ["--miuix-tertiary-container-variant", "tertiaryContainerVariant"],
       ["--miuix-background", "background"],
       ["--miuix-on-background", "onBackground"],
+      ["--miuix-on-background-variant", "onBackgroundVariant"],
       ["--miuix-surface", "surface"],
       ["--miuix-on-surface", "onSurface"],
       ["--miuix-surface-variant", "surfaceVariant"],
       ["--miuix-on-surface-secondary", "onSurfaceSecondary"],
       ["--miuix-on-surface-variant-summary", "onSurfaceVariantSummary"],
       ["--miuix-on-surface-variant-actions", "onSurfaceVariantActions"],
+      ["--miuix-disabled-on-surface", "disabledOnSurface"],
       ["--miuix-surface-container", "surfaceContainer"],
       ["--miuix-on-surface-container", "onSurfaceContainer"],
+      ["--miuix-on-surface-container-variant", "onSurfaceContainerVariant"],
       ["--miuix-surface-container-high", "surfaceContainerHigh"],
+      ["--miuix-on-surface-container-high", "onSurfaceContainerHigh"],
       ["--miuix-surface-container-highest", "surfaceContainerHighest"],
+      ["--miuix-on-surface-container-highest", "onSurfaceContainerHighest"],
       ["--miuix-outline", "outline"],
       ["--miuix-divider-line", "dividerLine"],
-    ];
-    if (isDynamicColor || keyColor || colors) {
-      for (const [cssVar, token] of cssVarKeys) {
-        rootStyle.setProperty(cssVar, String(colorScheme[token]));
+      ["--miuix-window-dimming", "windowDimming"],
+      ["--miuix-slider-key-point", "sliderKeyPoint"],
+      ["--miuix-slider-key-point-fg", "sliderKeyPointForeground"],
+      ["--miuix-slider-bg", "sliderBackground"],
+    ],
+    [],
+  );
+
+  useEffect(() => {
+    if (!applyToDocument || typeof document === "undefined") return;
+    document.documentElement.classList.toggle("dark", resolvedDark);
+    const rootStyle = document.documentElement.style;
+    if (isDynamicColor || colors) {
+      for (const [cssVar, token] of cssVarEntries) {
+        const val = colorScheme[token];
+        if (val !== undefined) rootStyle.setProperty(cssVar, String(val));
       }
     } else {
-      for (const [cssVar] of cssVarKeys) {
+      for (const [cssVar] of cssVarEntries) {
         rootStyle.removeProperty(cssVar);
       }
     }
-  }, [applyToDocument, resolvedDark, isDynamicColor, keyColor, colors, colorScheme]);
+  }, [applyToDocument, resolvedDark, isDynamicColor, colors, colorScheme, cssVarEntries]);
+
+  const scopedStyle = useMemo<React.CSSProperties | undefined>(() => {
+    // The scoped dark selector declares its own defaults over inherited document tokens.
+    if (!(isDynamicColor || colors)) return undefined;
+    const vars: Record<string, string> = {};
+    for (const [cssVar, token] of cssVarEntries) {
+      const val = colorScheme[token];
+      if (val !== undefined) vars[cssVar] = String(val);
+    }
+    return vars as React.CSSProperties;
+  }, [isDynamicColor, colors, colorScheme, cssVarEntries]);
 
   const setMode = (next: ColorSchemeMode) => {
     if (controller) {
@@ -284,7 +329,7 @@ export function MiuixTheme({
   };
 
   const toggleTheme = () => {
-    setMode(resolvedDark ? "light" : "dark");
+    setMode(isDynamicColor ? (resolvedDark ? "MonetLight" : "MonetDark") : (resolvedDark ? "light" : "dark"));
   };
 
   const value = useMemo<MiuixThemeContextValue>(
@@ -308,6 +353,7 @@ export function MiuixTheme({
     <MiuixThemeContext.Provider value={value}>
       <div
         data-miuix-theme={resolvedDark ? "dark" : "light"}
+        style={scopedStyle}
         className={`miuix-root ${resolvedDark ? "dark" : ""} ${className}`.trim()}
       >
         {children}

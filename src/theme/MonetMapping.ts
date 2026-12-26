@@ -1,177 +1,115 @@
-import { parseCssColorToRgb01, rgb01ToCss, Transforms } from "../color/core/Transforms";
+import {
+  Hct,
+  SchemeContent,
+  SchemeExpressive,
+  SchemeFidelity,
+  SchemeFruitSalad,
+  SchemeMonochrome,
+  SchemeNeutral,
+  SchemeRainbow,
+  SchemeTonalSpot,
+  SchemeVibrant,
+  TonalPalette,
+} from "@material/material-color-utilities";
+import { parseCssColorToRgb01, rgb01ToCss } from "../color/core/Transforms";
 import type { MiuixColors } from "./Colors";
 import type { ThemeColorSpec, ThemePaletteStyle } from "./MiuixTheme";
 
-function clamp01(v: number): number {
-  return Math.min(1, Math.max(0, v));
+type MaterialScheme = {
+  primaryPalette: TonalPalette;
+  secondaryPalette: TonalPalette;
+  tertiaryPalette: TonalPalette;
+  neutralPalette: TonalPalette;
+  neutralVariantPalette: TonalPalette;
+  errorPalette: TonalPalette;
+};
+
+function clamp01(value: number): number {
+  return Math.min(1, Math.max(0, value));
 }
 
-/**
- * Approximates Material 3 HCT `tone(0..100)` using perceptual OkLab/OkLCH
- * lightness (Y/L* calibrated so tone 0 = #000000 and tone 100 = #FFFFFF).
- */
-class TonalPalette {
-  constructor(
-    public readonly hueDeg: number,
-    public readonly chroma: number,
-  ) {}
-
-  tone(t: number, alpha = 1): string {
-    const toneClamped = Math.min(100, Math.max(0, t));
-    if (toneClamped <= 0) return rgb01ToCss(0, 0, 0, alpha);
-    if (toneClamped >= 100) return rgb01ToCss(1, 1, 1, alpha);
-
-    // Map CIE L* tone (0..100) to OkLab L (0..1) via relative luminance Y
-    const fy = (toneClamped + 16) / 116;
-    const y = fy > 6 / 29 ? fy * fy * fy : (toneClamped / 903.2962962962963);
-    const okL = Math.cbrt(y);
-
-    // Scale HCT-like chroma (0..120) to OkLCH chroma (0..0.32) and binary-search
-    // within sRGB gamut so lightness/tone is preserved without channel clipping.
-    const maxTargetC = Math.min(0.32, (this.chroma / 120) * 0.28);
-    const hRad = ((((this.hueDeg % 360) + 360) % 360) * Math.PI) / 180;
-    const cosH = Math.cos(hRad);
-    const sinH = Math.sin(hRad);
-
-    const inGamut = (c: number) => {
-      const l1 = okL + 0.3963377774 * (c * cosH) + 0.2158037573 * (c * sinH);
-      const m1 = okL - 0.1055613458 * (c * cosH) - 0.0638541728 * (c * sinH);
-      const s1 = okL - 0.0894841775 * (c * cosH) - 1.291485548 * (c * sinH);
-      const l = l1 * l1 * l1;
-      const m = m1 * m1 * m1;
-      const s = s1 * s1 * s1;
-      const r = 4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s;
-      const g = -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s;
-      const b = -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s;
-      return r >= -0.001 && r <= 1.001 && g >= -0.001 && g <= 1.001 && b >= -0.001 && b <= 1.001;
-    };
-
-    let lo = 0;
-    let hi = maxTargetC;
-    if (!inGamut(hi)) {
-      for (let i = 0; i < 14; i++) {
-        const mid = (lo + hi) * 0.5;
-        if (inGamut(mid)) lo = mid;
-        else hi = mid;
-      }
-    } else {
-      lo = hi;
-    }
-
-    return Transforms.oklchToColor(okL, lo, ((this.hueDeg % 360) + 360) % 360, alpha);
-  }
-}
-
-function sourceHueAndChroma(keyColor: string): { hue: number; chroma: number } {
+function cssColorToArgb(keyColor: string): number {
   const [r, g, b] = parseCssColorToRgb01(keyColor);
-  const lab = Transforms.rgbToOkLab([r, g, b]);
-  const [, c, h] = Transforms.okLabToOklch(lab);
+  return (0xff000000 | (Math.round(r * 255) << 16) | (Math.round(g * 255) << 8) | Math.round(b * 255)) >>> 0;
+}
+
+function argbToCss(argb: number): string {
+  return rgb01ToCss(
+    ((argb >>> 16) & 0xff) / 255,
+    ((argb >>> 8) & 0xff) / 255,
+    (argb & 0xff) / 255,
+  );
+}
+
+function cmfErrorHue(primaryHue: number, tertiaryHue: number): number {
+  if (primaryHue <= 8) return tertiaryHue <= 24 ? 28 : tertiaryHue <= 32 ? 16 : 20;
+  if (primaryHue <= 16) return tertiaryHue <= 24 ? 32 : tertiaryHue <= 32 ? 20 : 24;
+  if (primaryHue <= 20) return tertiaryHue <= 28 ? 32 : tertiaryHue <= 32 ? 24 : 28;
+  if (primaryHue <= 28) return tertiaryHue <= 24 ? 32 : 16;
+  if (primaryHue <= 32) return tertiaryHue <= 20 ? 24 : tertiaryHue <= 28 ? 16 : 20;
+  if (primaryHue <= 40) return tertiaryHue > 20 && tertiaryHue <= 28 ? 16 : 24;
+  if (primaryHue <= 152) return tertiaryHue > 24 && tertiaryHue <= 36 ? 20 : 32;
+  if (primaryHue <= 272) return tertiaryHue > 20 && tertiaryHue <= 28 ? 16 : 24;
+  return tertiaryHue > 12 && tertiaryHue <= 28 ? 32 : 16;
+}
+
+function buildCmfScheme(source: Hct): MaterialScheme {
+  const primary = TonalPalette.fromHueAndChroma(source.hue, source.chroma);
+  const tertiary = TonalPalette.fromHueAndChroma(source.hue, source.chroma * 0.75);
+
   return {
-    hue: h,
-    chroma: Math.min(120, Math.max(0, (c / 0.32) * 120)),
+    primaryPalette: primary,
+    secondaryPalette: TonalPalette.fromHueAndChroma(source.hue, source.chroma * 0.5),
+    tertiaryPalette: tertiary,
+    neutralPalette: TonalPalette.fromHueAndChroma(source.hue, source.chroma * 0.2),
+    neutralVariantPalette: TonalPalette.fromHueAndChroma(source.hue, source.chroma * 0.2),
+    errorPalette: TonalPalette.fromHueAndChroma(
+      cmfErrorHue(source.hue, tertiary.hue),
+      Math.max(source.chroma, 50),
+    ),
   };
 }
 
-function buildPalettes(
+function buildScheme(
   keyColor: string,
   paletteStyle: ThemePaletteStyle,
   colorSpec: ThemeColorSpec,
-): {
-  primary: TonalPalette;
-  secondary: TonalPalette;
-  tertiary: TonalPalette;
-  neutral: TonalPalette;
-  neutralVariant: TonalPalette;
-  error: TonalPalette;
-} {
-  const { hue, chroma } = sourceHueAndChroma(keyColor);
-  const is2025 = colorSpec === "Spec2025";
-  const error = new TonalPalette(25, 84);
+  dark: boolean,
+): MaterialScheme {
+  const source = Hct.fromInt(cssColorToArgb(keyColor));
+  if (paletteStyle === "Cmf") return buildCmfScheme(source);
+
+  // MaterialKolor downgrades unsupported 2025 variants to the 2021 spec.
+  const spec =
+    colorSpec === "Spec2025" &&
+    (paletteStyle === "TonalSpot" ||
+      paletteStyle === "Neutral" ||
+      paletteStyle === "Vibrant" ||
+      paletteStyle === "Expressive")
+      ? "2025"
+      : "2021";
+  const args = [source, dark, 0, spec, "phone"] as const;
 
   switch (paletteStyle) {
     case "Neutral":
-      return {
-        primary: new TonalPalette(hue, is2025 ? 16 : 12),
-        secondary: new TonalPalette(hue, is2025 ? 10 : 8),
-        tertiary: new TonalPalette(hue, 16),
-        neutral: new TonalPalette(hue, 2),
-        neutralVariant: new TonalPalette(hue, 2),
-        error,
-      };
+      return new SchemeNeutral(...args);
     case "Vibrant":
-      return {
-        primary: new TonalPalette(hue, is2025 ? 110 : 96),
-        secondary: new TonalPalette(hue + 15, is2025 ? 32 : 24),
-        tertiary: new TonalPalette(hue + 45, is2025 ? 40 : 32),
-        neutral: new TonalPalette(hue, 10),
-        neutralVariant: new TonalPalette(hue, 12),
-        error,
-      };
+      return new SchemeVibrant(...args);
     case "Expressive":
-      return {
-        primary: new TonalPalette(hue + 240, is2025 ? 48 : 40),
-        secondary: new TonalPalette(hue + 120, 24),
-        tertiary: new TonalPalette(hue + 45, 32),
-        neutral: new TonalPalette(hue + 15, 8),
-        neutralVariant: new TonalPalette(hue + 15, 12),
-        error,
-      };
+      return new SchemeExpressive(...args);
     case "Rainbow":
-      return {
-        primary: new TonalPalette(hue, 48),
-        secondary: new TonalPalette(hue, 16),
-        tertiary: new TonalPalette(hue + 60, 24),
-        neutral: new TonalPalette(hue, 0),
-        neutralVariant: new TonalPalette(hue, 0),
-        error,
-      };
+      return new SchemeRainbow(...args);
     case "FruitSalad":
-      return {
-        primary: new TonalPalette(hue - 50, 48),
-        secondary: new TonalPalette(hue - 50, 36),
-        tertiary: new TonalPalette(hue, 36),
-        neutral: new TonalPalette(hue, 10),
-        neutralVariant: new TonalPalette(hue, 16),
-        error,
-      };
+      return new SchemeFruitSalad(...args);
     case "Monochrome":
-      return {
-        primary: new TonalPalette(hue, 0),
-        secondary: new TonalPalette(hue, 0),
-        tertiary: new TonalPalette(hue, 0),
-        neutral: new TonalPalette(hue, 0),
-        neutralVariant: new TonalPalette(hue, 0),
-        error: new TonalPalette(25, 0),
-      };
+      return new SchemeMonochrome(...args);
     case "Fidelity":
+      return new SchemeFidelity(...args);
     case "Content":
-      return {
-        primary: new TonalPalette(hue, Math.max(24, chroma)),
-        secondary: new TonalPalette(hue, Math.max(chroma - 32, chroma * 0.5)),
-        tertiary: new TonalPalette(hue + 60, Math.max(24, chroma)),
-        neutral: new TonalPalette(hue, chroma / 8),
-        neutralVariant: new TonalPalette(hue, chroma / 8 + 4),
-        error,
-      };
-    case "Cmf":
-      return {
-        primary: new TonalPalette(hue, Math.max(36, chroma)),
-        secondary: new TonalPalette(hue, Math.max(16, chroma * 0.5)),
-        tertiary: new TonalPalette(hue + 60, Math.max(24, chroma * 0.75)),
-        neutral: new TonalPalette(hue, 4),
-        neutralVariant: new TonalPalette(hue, 8),
-        error,
-      };
+      return new SchemeContent(...args);
     case "TonalSpot":
     default:
-      return {
-        primary: new TonalPalette(hue, is2025 ? Math.max(36, chroma * 0.85) : 36),
-        secondary: new TonalPalette(hue, 16),
-        tertiary: new TonalPalette(hue + 60, 24),
-        neutral: new TonalPalette(hue, is2025 ? 4 : 6),
-        neutralVariant: new TonalPalette(hue, 8),
-        error,
-      };
+      return new SchemeTonalSpot(...args);
   }
 }
 
@@ -182,7 +120,7 @@ function withAlpha(cssColor: string, alpha: number): string {
 
 /**
  * Resolves Material Design dynamic color palettes into Miuix roles,
- * matching upstream `MonetMapping.kt` (`monetColors`) + `ThemePaletteStyle` + `ThemeColorSpec`.
+ * matching upstream `MonetMapping.kt` (`monetColors`).
  */
 export function monetColorScheme({
   keyColor = "#6750A4",
@@ -196,16 +134,16 @@ export function monetColorScheme({
   colorSpec?: ThemeColorSpec;
 }): MiuixColors {
   const {
-    primary: primaryPalette,
-    secondary: secondaryPalette,
-    tertiary: tertiaryPalette,
-    neutral: neutralPalette,
-    neutralVariant: neutralVariantPalette,
-    error: errorPalette,
-  } = buildPalettes(keyColor, paletteStyle, colorSpec);
+    primaryPalette,
+    secondaryPalette,
+    tertiaryPalette,
+    neutralPalette,
+    neutralVariantPalette,
+    errorPalette,
+  } = buildScheme(keyColor, paletteStyle, colorSpec, dark);
 
-  const pick = (pal: TonalPalette, lightTone: number, darkTone: number) =>
-    pal.tone(dark ? darkTone : lightTone);
+  const pick = (palette: TonalPalette, lightTone: number, darkTone: number) =>
+    argbToCss(palette.tone(dark ? darkTone : lightTone));
 
   const primary = pick(primaryPalette, 42, 78);
   const onPrimary = pick(primaryPalette, 100, 14);

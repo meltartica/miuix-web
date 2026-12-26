@@ -170,7 +170,7 @@ export function ColorPage() {
   );
 
   return (
-    <div className="pt-1 pb-3">
+    <div>
       <ColorPaletteSection title="Current Theme Colors" colors={colorScheme} />
       <ColorPaletteSection title="Light Theme Colors" colors={light} />
       <ColorPaletteSection title="Dynamic Light Colors" colors={dynLight} />
