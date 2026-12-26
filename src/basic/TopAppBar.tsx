@@ -89,6 +89,8 @@ export interface TopAppBarProps {
   actions?: React.ReactNode;
   bottomContent?: React.ReactNode;
   progressiveBlur?: boolean;
+  /** Show the progressive Glass band on transparent bars. */
+  showBlurBand?: boolean;
   isContentScrolled?: boolean;
   bandOverhang?: number;
   titleAlpha?: () => number;
@@ -121,6 +123,7 @@ export function TopAppBar({
   actions,
   bottomContent,
   progressiveBlur = true,
+  showBlurBand = true,
   isContentScrolled,
   bandOverhang = 10,
   titleAlpha,
@@ -148,6 +151,36 @@ export function TopAppBar({
 
   const navPadding = horizontalPadding ?? navigationIconPadding;
   const actPadding = horizontalPadding ?? actionIconPadding;
+
+  const leadingRef = useRef<HTMLDivElement>(null);
+  const trailingRef = useRef<HTMLDivElement>(null);
+  const titleRef = useRef<HTMLDivElement>(null);
+  const [bounds, setBounds] = useState<{ start: number; width: number }>();
+
+  useLayoutEffect(() => {
+    const header = headerRef.current;
+    const leading = leadingRef.current;
+    const trailing = trailingRef.current;
+    const group = titleRef.current;
+    if (!header || !leading || !trailing || !group) return;
+    const measure = () => {
+      const gap = Math.min(titlePadding, TopAppBarDefaults.TitleControlSpacing);
+      const start = leading.offsetWidth ? navPadding + leading.offsetWidth + gap : titlePadding;
+      const end = trailing.offsetWidth ? actPadding + trailing.offsetWidth + gap : titlePadding;
+      const width = header.clientWidth;
+      const available = Math.max(0, width - start - end);
+      const limit = centerObstructionStart === undefined ? available : centerObstructionStart - gap - start;
+      const max = centerObstructionStart !== undefined && limit < 48 ? 0 : Math.min(available, limit);
+      const natural = Math.max(...Array.from(group.children, child => child.scrollWidth));
+      const centered = centerObstructionStart === undefined && natural <= width - 2 * Math.max(start, end);
+      setBounds(centered ? undefined : { start, width: max });
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    for (const el of [header, leading, trailing, group]) observer.observe(el);
+    return () => observer.disconnect();
+  }, [title, resolvedSubtitle, navPadding, actPadding, titlePadding, centerObstructionStart]);
 
   const bottomPad = resolvedSubtitle
     ? TopAppBarDefaults.SubtitleBottomPadding
@@ -328,7 +361,7 @@ export function TopAppBar({
           className,
         )}
       >
-        {color === "transparent" && bandProgress > 0.001 ? (
+        {showBlurBand && color === "transparent" && bandProgress > 0.001 ? (
           <div
             aria-hidden="true"
             style={{ bottom: -bandOverhang }}
@@ -377,33 +410,32 @@ export function TopAppBar({
           <div
             style={{
               height: barCenterHeight,
-              paddingLeft: navPadding,
-              paddingRight: actPadding,
+              paddingInlineStart: navPadding,
+              paddingInlineEnd: actPadding,
             }}
             className="relative flex items-center justify-between"
           >
-            <div className="z-10 flex shrink-0 items-center">{navigationIcon}</div>
+            <div ref={leadingRef} className="z-10 flex shrink-0 items-center">{navigationIcon}</div>
 
             <div
+              ref={titleRef}
               style={{
                 height: barCenterHeight,
                 opacity: smallTitleAlpha,
                 transition: titleAlpha && !isExpandable ? "opacity 300ms cubic-bezier(.4,0,.2,1), filter 300ms cubic-bezier(.4,0,.2,1)" : undefined,
-                ...(centerObstructionStart === undefined
-                  ? { transform: `translate3d(-50%, ${smallTitleY}px, 0)` }
-                  : {
-                      position: "relative",
+                ...(bounds
+                  ? {
                       left: "auto",
-                      marginInlineStart: TopAppBarDefaults.TitleControlSpacing,
-                      marginInlineEnd: "auto",
-                      maxWidth: Math.max(0, centerObstructionStart - navPadding - 44 - 2 * TopAppBarDefaults.TitleControlSpacing),
+                      insetInlineStart: bounds.start,
+                      maxWidth: bounds.width,
                       textAlign: "start",
                       transform: `translateY(${smallTitleY}px)`,
-                    }),
+                    }
+                  : { transform: `translate3d(-50%, ${smallTitleY}px, 0)` }),
                 filter: smallTitleBlurPx > 0.1 ? `blur(${smallTitleBlurPx}px)` : undefined,
                 pointerEvents: smallTitleAlpha > 0.1 ? "auto" : "none",
               }}
-              className="absolute left-1/2 top-0 flex max-w-[60%] flex-col items-center justify-center text-center"
+              className="absolute left-1/2 top-0 flex w-max max-w-full flex-col items-center justify-center text-center"
             >
               <h1
                 style={{ color: titleColor }}
@@ -421,7 +453,7 @@ export function TopAppBar({
               ) : null}
             </div>
 
-            <div className="z-10 flex shrink-0 items-center gap-1">{actions}</div>
+            <div ref={trailingRef} className="z-10 flex shrink-0 items-center gap-1">{actions}</div>
           </div>
 
           {isExpandable && bottomContent ? (

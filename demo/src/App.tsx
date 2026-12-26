@@ -12,7 +12,7 @@ import {
   Edit,
   HomeScreen,
   More,
-  Next,
+  Back,
   Photos,
   Search,
   Tune,
@@ -474,7 +474,7 @@ function DemoContent({
         </GlassIconButton>
       ) : (
         <IconButton onClick={handleBack} aria-label="Back">
-          <SymbolIcon symbol={Next} size={26} className="-scale-x-100" />
+          <SymbolIcon symbol={Back} size={24} />
         </IconButton>
       )
     ) : undefined;
@@ -766,18 +766,16 @@ function DemoContent({
           />
         )
         : (
-          <div>
-            <TopAppBar
-              title={title}
-              expandable={!wide}
-              titleAlpha={glassRail && !navigationIcon ? () => Number(expanded) : undefined}
-              centerObstructionStart={glassRail && !expanded && navigationIcon ? railStart : undefined}
-              subtitle={subtitle}
-              navigationIcon={navigationIcon}
-              actions={actions}
-            />
-            {bottomContent}
-          </div>
+          <TopAppBar
+            title={title}
+            expandable={!wide}
+            titleAlpha={glassRail && !navigationIcon ? () => Number(expanded) : undefined}
+            centerObstructionStart={glassRail && !expanded && navigationIcon ? railStart : undefined}
+            subtitle={subtitle}
+            navigationIcon={navigationIcon}
+            actions={actions}
+            bottomContent={bottomContent}
+          />
         )
       : undefined;
 
@@ -1040,6 +1038,8 @@ function DemoContent({
                 onBack={() => nav.pop()}
                 useGlassTopBar={topAppBarStyle === 1}
                 enableBlur={enableBlur}
+                expandable={!wide}
+                centerObstructionStart={glassRail && !expanded ? railStart : undefined}
               />
             );
           }

@@ -1,9 +1,10 @@
 import React from "react";
-import { Next } from "miuix-web/icons";
+import { Back, ChevronBackward } from "miuix-web/icons";
 import {
   ArrowPreference,
   Card,
   GlassTopAppBar,
+  GlassIconButton,
   IconButton,
   Scaffold,
   SymbolIcon,
@@ -59,20 +60,26 @@ const LIBRARIES: LicenseLibrary[] = [
 export interface LicensePageProps {
   onBack: () => void;
   useGlassTopBar?: boolean;
+  expandable?: boolean;
+  centerObstructionStart?: number;
   enableBlur?: boolean;
 }
 
-export function LicensePage({ onBack, useGlassTopBar = false, enableBlur = true }: LicensePageProps) {
-  const navIcon = (
+export function LicensePage({ onBack, expandable, centerObstructionStart, useGlassTopBar = false, enableBlur = true }: LicensePageProps) {
+  const navIcon = useGlassTopBar ? (
+    <GlassIconButton onClick={onBack} aria-label="Back">
+      <SymbolIcon symbol={ChevronBackward} size={28} />
+    </GlassIconButton>
+  ) : (
     <IconButton onClick={onBack} aria-label="Back">
-      <SymbolIcon symbol={Next} size={26} className="-scale-x-100" />
+      <SymbolIcon symbol={Back} size={24} />
     </IconButton>
   );
 
   const topBar = useGlassTopBar ? (
-    <GlassTopAppBar title="Third Party Licenses" navigationIcon={navIcon} progressiveBlur={enableBlur} />
+    <GlassTopAppBar title="Third Party Licenses" expandable={expandable} centerObstructionStart={centerObstructionStart} navigationIcon={navIcon} progressiveBlur={enableBlur} />
   ) : (
-    <TopAppBar title="Third Party Licenses" navigationIcon={navIcon} />
+    <TopAppBar title="Third Party Licenses" expandable={expandable} centerObstructionStart={centerObstructionStart} navigationIcon={navIcon} />
   );
 
   return (

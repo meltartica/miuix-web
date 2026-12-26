@@ -109,7 +109,7 @@ export function AboutPage({ onBack, onOpenLicenses, glass = false, enableBlur = 
     expandable: false,
     centerObstructionStart,
     isContentScrolled: scrollProgress > 0,
-    progressiveBlur: enableBlur && (glass || collapsed),
+    progressiveBlur: enableBlur,
     color: "transparent",
     titleColor: scrollProgress >= 0.45 ? "var(--miuix-on-surface)" : "transparent",
     className: "[&_h1]:transition-colors [&_h1]:duration-200",
@@ -132,6 +132,9 @@ export function AboutPage({ onBack, onOpenLicenses, glass = false, enableBlur = 
   ) : (
     <TopAppBar
       {...barProps}
+      showBlurBand={false}
+      color={collapsed ? "var(--miuix-surface)" : "transparent"}
+      style={undefined}
       navigationIcon={
         <IconButton onClick={onBack} aria-label="Back">
           <SymbolIcon symbol={Back} size={24} />
