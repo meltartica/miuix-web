@@ -1,35 +1,36 @@
 import React, { type CSSProperties } from "react";
 import { BasicComponent, type BasicComponentColors } from "../basic/BasicComponent";
 import { RangeSlider, type SliderColors, type SliderHapticEffect } from "../basic/Slider";
+import { SymbolWeights } from "../icons/symbolDecoder";
 import { SymbolIcon } from "../icons/SymbolIcon";
-import { ChevronForward } from "../icons/symbols";
+import { Next } from "../icons/symbols/Next";
 
 export interface RangeSliderPreferenceProps {
-  title?: string;
+  title: string;
   titleColor?: BasicComponentColors;
   summary?: string;
   summaryColor?: BasicComponentColors;
   value: [number, number];
   onValueChange: (value: [number, number]) => void;
+  onValueChangeFinished?: () => void;
   min?: number;
   max?: number;
   step?: number;
+  steps?: number;
   valueText?: string;
   valueFormatter?: (value: [number, number]) => string;
   startAction?: React.ReactNode;
   endActions?: React.ReactNode;
   bottomAction?: React.ReactNode;
-  onValueChangeFinished?: () => void;
-  sliderHeight?: number;
   sliderColors?: SliderColors;
-  hapticEffect?: SliderHapticEffect;
   showKeyPoints?: boolean;
   keyPoints?: number[];
+  hapticEffect?: SliderHapticEffect;
   magnetThreshold?: number;
   insideMargin?: CSSProperties["padding"];
   holdDownState?: boolean;
-  onClick?: () => void;
   enabled?: boolean;
+  onClick?: () => void;
   className?: string;
   style?: CSSProperties;
 }
@@ -41,31 +42,37 @@ export function RangeSliderPreference({
   summaryColor,
   value,
   onValueChange,
+  onValueChangeFinished,
   min = 0,
-  max = 100,
-  step = 1,
+  max = 1,
+  step,
+  steps = 0,
   valueText,
   valueFormatter,
   startAction,
   endActions,
   bottomAction,
-  onValueChangeFinished,
-  sliderHeight,
   sliderColors,
-  hapticEffect,
-  showKeyPoints,
+  showKeyPoints = false,
   keyPoints,
+  hapticEffect,
   magnetThreshold,
   insideMargin,
   holdDownState = false,
-  onClick,
   enabled = true,
+  onClick,
   className,
   style,
 }: RangeSliderPreferenceProps) {
-  const resolvedText =
-    valueText ??
-    (valueFormatter ? valueFormatter(value) : `${value[0]} – ${value[1]}`);
+  const displayValue =
+    valueText !== undefined
+      ? valueText
+      : valueFormatter
+        ? valueFormatter(value)
+        : undefined;
+  const actionColor = enabled
+    ? "var(--miuix-on-surface-variant-actions)"
+    : "var(--miuix-disabled-on-secondary-variant)";
 
   return (
     <BasicComponent
@@ -76,32 +83,48 @@ export function RangeSliderPreference({
       startAction={startAction}
       insideMargin={insideMargin}
       holdDownState={holdDownState}
-      onClick={onClick}
       enabled={enabled}
+      onClick={onClick}
       className={className}
       style={style}
       endActions={
-        <div className="flex items-center gap-2">
-          <span className="text-[14px] tabular-nums text-[var(--miuix-on-surface-variant-summary)]">
-            {resolvedText}
-          </span>
-          {endActions}
-          {onClick ? <SymbolIcon symbol={ChevronForward} size={16} /> : null}
-        </div>
+        displayValue !== undefined || endActions != null || onClick ? (
+          <div className="flex items-center" style={{ color: actionColor }}>
+            {displayValue !== undefined ? (
+              <span className="text-[14px]">{displayValue}</span>
+            ) : null}
+            {endActions}
+            {onClick ? (
+              <span className="ms-2 inline-flex h-4 w-2.5 shrink-0 items-center justify-center overflow-visible">
+                <SymbolIcon
+                  symbol={Next}
+                  size={32}
+                  weight={SymbolWeights.Light}
+                  color={actionColor}
+                  className="rtl:-scale-x-100"
+                />
+              </span>
+            ) : null}
+          </div>
+        ) : undefined
       }
       bottomAction={
-        <div className="space-y-2" onClick={(e) => e.stopPropagation()}>
+        <div className="w-full">
           {bottomAction}
           <RangeSlider
             value={value}
-            onValueChange={onValueChange}
             min={min}
             max={max}
             step={step}
-            height={sliderHeight}
-            disabled={!enabled}
+            steps={steps}
+            enabled={enabled}
+            colors={sliderColors}
             showKeyPoints={showKeyPoints}
             keyPoints={keyPoints}
+            hapticEffect={hapticEffect}
+            magnetThreshold={magnetThreshold}
+            onValueChange={onValueChange}
+            onValueChangeFinished={onValueChangeFinished}
           />
         </div>
       }

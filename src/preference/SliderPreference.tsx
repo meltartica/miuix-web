@@ -1,31 +1,32 @@
-import React, { type CSSProperties } from "react";
+import React, { useEffect, useRef, type CSSProperties } from "react";
 import { BasicComponent, type BasicComponentColors } from "../basic/BasicComponent";
 import { Slider, type SliderColors, type SliderHapticEffect } from "../basic/Slider";
+import { SymbolWeights } from "../icons/symbolDecoder";
 import { SymbolIcon } from "../icons/SymbolIcon";
-import { ChevronForward } from "../icons/symbols";
+import { Next } from "../icons/symbols/Next";
 
 export interface SliderPreferenceProps {
-  title?: string;
+  title: string;
   titleColor?: BasicComponentColors;
   summary?: string;
   summaryColor?: BasicComponentColors;
   value: number;
   onValueChange: (value: number) => void;
+  onValueChangeFinished?: () => void;
   min?: number;
   max?: number;
   step?: number;
+  steps?: number;
   valueText?: string;
   valueFormatter?: (value: number) => string;
   startAction?: React.ReactNode;
   endActions?: React.ReactNode;
   bottomAction?: React.ReactNode;
-  onValueChangeFinished?: () => void;
-  reverseDirection?: boolean;
-  sliderHeight?: number;
   sliderColors?: SliderColors;
-  hapticEffect?: SliderHapticEffect;
+  reverseDirection?: boolean;
   showKeyPoints?: boolean;
   keyPoints?: number[];
+  hapticEffect?: SliderHapticEffect;
   magnetThreshold?: number;
   insideMargin?: CSSProperties["padding"];
   holdDownState?: boolean;
@@ -43,21 +44,21 @@ export function SliderPreference({
   summaryColor,
   value,
   onValueChange,
+  onValueChangeFinished,
   min = 0,
-  max = 100,
-  step = 1,
+  max = 1,
+  step,
+  steps = 0,
   valueText,
   valueFormatter,
   startAction,
   endActions,
   bottomAction,
-  onValueChangeFinished,
-  reverseDirection,
-  sliderHeight,
   sliderColors,
-  hapticEffect,
-  showKeyPoints,
+  reverseDirection = false,
+  showKeyPoints = false,
   keyPoints,
+  hapticEffect,
   magnetThreshold,
   insideMargin,
   holdDownState = false,
@@ -67,30 +68,45 @@ export function SliderPreference({
   className,
   style,
 }: SliderPreferenceProps) {
-  const timerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const draggingSliderRef = useRef(false);
 
-  const startHold = () => {
-    if (!onLongPress || !enabled) return;
-    timerRef.current = setTimeout(() => {
-      onLongPress();
-    }, 550);
-  };
-
-  const cancelHold = () => {
+  const clearLongPress = () => {
     if (timerRef.current) {
       clearTimeout(timerRef.current);
       timerRef.current = null;
     }
   };
 
-  const resolvedValueText = valueText ?? (valueFormatter ? valueFormatter(value) : String(value));
+  useEffect(() => clearLongPress, []);
+
+  const handlePointerDown = () => {
+    if (!onLongPress || !enabled || draggingSliderRef.current) return;
+    clearLongPress();
+    timerRef.current = setTimeout(() => {
+      if (!draggingSliderRef.current) onLongPress();
+    }, 550);
+  };
+
+  const displayValue =
+    valueText !== undefined
+      ? valueText
+      : valueFormatter
+        ? valueFormatter(value)
+        : undefined;
+  const actionColor = enabled
+    ? "var(--miuix-on-surface-variant-actions)"
+    : "var(--miuix-disabled-on-secondary-variant)";
 
   return (
     <div
-      onPointerDown={startHold}
-      onPointerUp={cancelHold}
-      onPointerLeave={cancelHold}
-      onPointerCancel={cancelHold}
+      onPointerDown={handlePointerDown}
+      onPointerUp={clearLongPress}
+      onPointerCancel={clearLongPress}
+      onPointerLeave={clearLongPress}
+      onPointerMove={clearLongPress}
+      className={className}
+      style={style}
     >
       <BasicComponent
         title={title}
@@ -102,34 +118,58 @@ export function SliderPreference({
         holdDownState={holdDownState}
         enabled={enabled}
         onClick={onClick}
-        className={className}
-        style={style}
         endActions={
-          <div className="flex items-center gap-2 text-[var(--miuix-on-surface-variant-actions)]">
-            <span className="text-[14px] tabular-nums text-[var(--miuix-on-surface-variant-summary)]">
-              {resolvedValueText}
-            </span>
-            {endActions}
-            {onClick ? <SymbolIcon symbol={ChevronForward} size={16} /> : null}
-          </div>
+          displayValue !== undefined || endActions != null || onClick ? (
+            <div className="flex items-center" style={{ color: actionColor }}>
+              {displayValue !== undefined ? (
+                <span className="text-[14px]">{displayValue}</span>
+              ) : null}
+              {endActions}
+              {onClick ? (
+                <span className="ms-2 inline-flex h-4 w-2.5 shrink-0 items-center justify-center overflow-visible">
+                  <SymbolIcon
+                    symbol={Next}
+                    size={32}
+                    weight={SymbolWeights.Light}
+                    color={actionColor}
+                    className="rtl:-scale-x-100"
+                  />
+                </span>
+              ) : null}
+            </div>
+          ) : undefined
         }
         bottomAction={
-          <div className="space-y-2" onClick={(e) => e.stopPropagation()}>
+          <div
+            className="w-full"
+            onPointerDown={(e) => {
+              draggingSliderRef.current = true;
+              clearLongPress();
+              e.stopPropagation();
+            }}
+            onPointerUp={() => {
+              draggingSliderRef.current = false;
+            }}
+            onPointerCancel={() => {
+              draggingSliderRef.current = false;
+            }}
+          >
             {bottomAction}
             <Slider
               value={value}
-              onValueChange={onValueChange}
-              onValueChangeFinished={onValueChangeFinished}
               min={min}
               max={max}
               step={step}
-              height={sliderHeight}
+              steps={steps}
+              enabled={enabled}
               colors={sliderColors}
-              hapticEffect={hapticEffect}
-              disabled={!enabled}
+              reverseDirection={reverseDirection}
               showKeyPoints={showKeyPoints}
               keyPoints={keyPoints}
+              hapticEffect={hapticEffect}
               magnetThreshold={magnetThreshold}
+              onValueChange={onValueChange}
+              onValueChangeFinished={onValueChangeFinished}
             />
           </div>
         }

@@ -2,10 +2,15 @@ import React, { type CSSProperties } from "react";
 import { BasicComponent, type BasicComponentColors } from "../basic/BasicComponent";
 import { SymbolWeights } from "../icons/symbolDecoder";
 import { SymbolIcon } from "../icons/SymbolIcon";
-import { Next } from "../icons/symbols";
+import { Next } from "../icons/symbols/Next";
+
+export interface EndActionColors {
+  color: string;
+  disabledColor: string;
+}
 
 export const ArrowPreferenceDefaults = {
-  endActionColors: () => ({
+  endActionColors: (): EndActionColors => ({
     color: "var(--miuix-on-surface-variant-actions)",
     disabledColor: "var(--miuix-disabled-on-secondary-variant)",
   }),
@@ -58,23 +63,26 @@ export function ArrowPreference({
       insideMargin={insideMargin}
       holdDownState={holdDownState}
       enabled={enabled}
-      onClick={href ? undefined : onClick}
+      onClick={href ? (onClick ?? (() => {})) : onClick}
       className={className}
       style={style}
       endActions={
-        <div className="flex items-center gap-2">
-          {endActions ? (
-            <span className="text-[14px] text-[var(--miuix-on-surface-variant-summary)]">
+        <div className="flex min-w-0 items-center">
+          {endActions != null ? (
+            <div
+              className="min-w-0 pe-2 text-[14px]"
+              style={{ color: arrowColor }}
+            >
               {endActions}
-            </span>
+            </div>
           ) : null}
-          <span className="inline-flex h-4 w-2.5 items-center justify-center overflow-visible">
+          <span className="inline-flex h-4 w-2.5 shrink-0 items-center justify-center overflow-visible">
             <SymbolIcon
               symbol={Next}
               size={32}
               weight={SymbolWeights.Light}
               color={arrowColor}
-              className="shrink-0"
+              className="rtl:-scale-x-100"
             />
           </span>
         </div>

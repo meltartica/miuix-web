@@ -1,10 +1,36 @@
-import React, { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+// Copyright 2026, compose-miuix-ui contributors
+// SPDX-License-Identifier: Apache-2.0
+// Unified portal ListPopup with viewport flip/clamp, group dividers, squircle clip,
+// and 2-panel stacked cascading morph (mirrors `ListPopup.kt`, `CascadingListPopupLayout.kt`).
+
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { useFolmeSpring } from "../anim/folmeSpring";
-import { DismissStateContext } from "../utils/dismissState";
+import { HorizontalDivider } from "./Divider";
+import { VerticalScrollBar } from "./ScrollBar";
+import {
+  DropdownArrowEndAction,
+  DropdownDefaults,
+  DropdownImpl,
+  type DropdownColors,
+  type DropdownEntry,
+  type DropdownItem,
+} from "./Dropdown";
+import { Next } from "../icons/symbols/Next";
 import { SymbolWeights } from "../icons/symbolDecoder";
 import { SymbolIcon } from "../icons/SymbolIcon";
-import { Next, Ok } from "../icons/symbols";
+import { useSquircleClip } from "../squircle/useSquircle";
 import { cn } from "../utils/cn";
+import { DismissStateContext } from "../utils/dismissState";
+
+export {
+  DropdownArrowEndAction,
+  DropdownDefaults,
+  DropdownImpl,
+  type DropdownColors,
+  type DropdownEntry,
+  type DropdownItem,
+};
 
 export type PopupPositionProviderAlign =
   | "Start"
@@ -25,53 +51,17 @@ export const PopupPositionProvider = {
   },
 };
 
-export interface DropdownColors {
-  contentColor: string;
-  summaryColor: string;
-  containerColor: string;
-  selectedContentColor: string;
-  selectedSummaryColor: string;
-  selectedContainerColor: string;
-  selectedIndicatorColor: string;
-}
-
-export const DropdownDefaults = {
-  dropdownColors: (overrides?: Partial<DropdownColors>): DropdownColors => ({
-    contentColor: overrides?.contentColor ?? "var(--miuix-on-surface)",
-    summaryColor: overrides?.summaryColor ?? "var(--miuix-on-surface-variant-summary)",
-    containerColor: overrides?.containerColor ?? "transparent",
-    selectedContentColor: overrides?.selectedContentColor ?? "var(--miuix-on-tertiary-container)",
-    selectedSummaryColor: overrides?.selectedSummaryColor ?? "var(--miuix-on-tertiary-container)",
-    selectedContainerColor: overrides?.selectedContainerColor ?? "transparent",
-    selectedIndicatorColor:
-      overrides?.selectedIndicatorColor ?? "var(--miuix-on-tertiary-container)",
-  }),
-};
-
 export const ListPopupDefaults = {
-  MinWidth: 160,
-  DropdownPositionProvider: { align: "Start" as PopupPositionProviderAlign },
-};
-
-export interface DropdownItem {
-  text: string;
-  enabled?: boolean;
-  selected?: boolean;
-  onClick?: () => void;
-  icon?: ReactNode;
-  summary?: string;
-  children?: DropdownItem[];
-}
-
-export interface DropdownEntry {
-  items: DropdownItem[];
-  enabled?: boolean;
-}
+  MinWidth: 200,
+  MaxWidth: 288,
+  MinPopupHeight: 50,
+  CornerRadius: 16,
+} as const;
 
 export interface ListPopupItem {
   label: string;
   summary?: string;
-  value?: string;
+  icon?: ReactNode;
   selected?: boolean;
   disabled?: boolean;
   onClick?: () => void;
@@ -86,63 +76,6 @@ export function ListPopupColumn({
   className?: string;
 }) {
   return <div className={cn("flex flex-col", className)}>{children}</div>;
-}
-
-export interface DropdownImplProps {
-  text: string;
-  optionSize: number;
-  isSelected: boolean;
-  index: number;
-  dropdownColors?: DropdownColors;
-  enabled?: boolean;
-  onSelectedIndexChange: (index: number) => void;
-}
-
-export function DropdownImpl({
-  text,
-  optionSize,
-  isSelected,
-  index,
-  dropdownColors,
-  enabled = true,
-  onSelectedIndexChange,
-}: DropdownImplProps) {
-  const colors = dropdownColors ?? DropdownDefaults.dropdownColors();
-  const isFirst = index === 0;
-  const isLast = index === optionSize - 1;
-
-  return (
-    <button
-      type="button"
-      role="option"
-      aria-selected={isSelected}
-      disabled={!enabled}
-      onClick={() => {
-        if (enabled) onSelectedIndexChange(index);
-      }}
-      style={{
-        backgroundColor: isSelected ? colors.selectedContainerColor : colors.containerColor,
-        color: isSelected ? colors.selectedContentColor : colors.contentColor,
-      }}
-      className={cn(
-        "flex w-full items-center justify-between gap-4 px-5 text-left transition-colors",
-        isFirst ? "pt-4" : "pt-3",
-        isLast ? "pb-4" : "pb-3",
-        !isSelected && "hover:bg-black/[0.04] dark:hover:bg-white/[0.05]",
-        !enabled ? "opacity-40 cursor-not-allowed" : "cursor-pointer",
-      )}
-    >
-      <span className="truncate text-[16px] font-medium">{text}</span>
-      {isSelected ? (
-        <SymbolIcon
-          symbol={Ok}
-          size={16}
-          weight={SymbolWeights.Max}
-          color={colors.selectedIndicatorColor}
-        />
-      ) : null}
-    </button>
-  );
 }
 
 export interface ListPopupProps {
@@ -178,7 +111,7 @@ export function ListPopup({
   alignment,
   enableWindowDim = true,
   maxHeight,
-  minWidth = 200,
+  minWidth = ListPopupDefaults.MinWidth,
   dropdownColors,
   collapseOnSelection = true,
   className,
@@ -188,189 +121,340 @@ export function ListPopup({
   const isOpen = showProp ?? openProp ?? false;
   const resolvedAlign: "start" | "end" =
     align ??
-    (alignment === "Start" || alignment === "TopStart" || alignment === "BottomStart"
-      ? "start"
-      : alignment === "End" || alignment === "TopEnd" || alignment === "BottomEnd"
-        ? "end"
-        : "end");
+    (alignment === "End" || alignment === "TopEnd" || alignment === "BottomEnd"
+      ? "end"
+      : "start");
 
-  const ref = useRef<HTMLDivElement>(null);
-  const [stack, setStack] = useState<{ title: string; items: ListPopupItem[] }[]>([]);
-  const [mounted, setMounted] = useState(isOpen);
+  const anchorRef = useRef<HTMLSpanElement>(null);
+  const popupRef = useRef<HTMLDivElement>(null);
+  const secondaryRef = useRef<HTMLDivElement>(null);
+  const popupSquircle = useSquircleClip<HTMLDivElement>({
+    cornerRadius: ListPopupDefaults.CornerRadius,
+    externalRef: popupRef,
+  });
+  const secondarySquircle = useSquircleClip<HTMLDivElement>({
+    cornerRadius: ListPopupDefaults.CornerRadius,
+    externalRef: secondaryRef,
+  });
 
-  const fraction = useFolmeSpring(isOpen ? 1 : 0, POPUP_SPRING);
+  const [submenu, setSubmenu] = useState<{ title: string; items: ListPopupItem[] } | null>(null);
+  const [mounted, setMounted] = useState(false);
+  const [coords, setCoords] = useState<{
+    left: number;
+    top: number;
+    maxH: number;
+    originX: number;
+    originY: number;
+  }>({ left: 0, top: 0, maxH: maxHeight ?? 480, originX: 0, originY: 0 });
+
+  const onDismissFinishedRef = useRef(onDismissFinished);
+  onDismissFinishedRef.current = onDismissFinished;
+
+  const fraction = useFolmeSpring(isOpen && mounted ? 1 : 0, POPUP_SPRING);
+  const [lastSubmenu, setLastSubmenu] = useState<typeof submenu>(null);
+  useLayoutEffect(() => { if (submenu) setLastSubmenu(submenu); }, [submenu]);
+  const submenuFraction = useFolmeSpring(submenu ? 1 : 0, { damping: submenu ? 0.99 : 0.95, response: submenu ? 0.45 : 0.2 });
 
   useEffect(() => {
     if (isOpen) {
       setMounted(true);
     } else {
-      setStack([]);
+      setSubmenu(null);
       const t = setTimeout(() => {
         setMounted(false);
-        onDismissFinished?.();
-      }, 220);
+        onDismissFinishedRef.current?.();
+      }, 160);
       return () => clearTimeout(t);
     }
-  }, [isOpen, onDismissFinished]);
+  }, [isOpen]);
 
-  useEffect(() => {
-    if (!isOpen || !onDismissRequest) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onDismissRequest();
+  // Measure anchor wrapper and clamp/flip inside viewport.
+  useLayoutEffect(() => {
+    if (!isOpen || typeof window === "undefined") return;
+    const anchor = anchorRef.current?.parentElement;
+    const popup = popupRef.current;
+    if (!anchor || !popup) return;
+    const place = () => {
+      const rect = anchor.getBoundingClientRect();
+      const zoom = parseFloat(getComputedStyle(document.body).zoom) || 1;
+      const vw = window.innerWidth / zoom, vh = window.innerHeight / zoom;
+      const end = (resolvedAlign === "end") !== (getComputedStyle(anchor).direction === "rtl");
+      const width = popup.offsetWidth;
+      const inset = rect.width / zoom > width ? 16 : 0;
+      const x = end ? rect.right / zoom - width - inset : rect.left / zoom + inset;
+      const left = Math.max(12, Math.min(vw - width - 12, x));
+      const rows = Array.from(popup.children).slice(0, 8);
+      const intrinsic = rows.reduce((h, row) => h + (row as HTMLElement).offsetHeight, 0);
+      const maxH = Math.min(maxHeight ?? Infinity, vh - 16, intrinsic || popup.scrollHeight);
+      const height = Math.min(maxH, popup.scrollHeight);
+      const below = rect.bottom / zoom + 8;
+      const above = rect.top / zoom - height - 8;
+      const up = alignment?.startsWith("Bottom") ||
+        (!alignment?.startsWith("Top") && below + height > vh - 8);
+      const y = !up ? below : above >= 8 ? above : (rect.top + rect.bottom) / (2 * zoom) - height / 2;
+      const top = Math.max(8, Math.min(vh - height - 8, y));
+      const a = rect.left / zoom, b = rect.right / zoom;
+      const originX = a > left && b < left + width
+        ? ((a + b) / 2 - left) / width
+        : Number(Math.abs(left + width - b) < Math.abs(left - a));
+      const originY = height ? Math.max(0, Math.min(1, ((rect.top + rect.bottom) / (2 * zoom) - top) / height)) : 0;
+      setCoords({ left, top, maxH, originX, originY });
     };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [isOpen, onDismissRequest]);
+    place();
+    const observer = new ResizeObserver(place);
+    observer.observe(anchor);
+    observer.observe(popup);
+    window.addEventListener("resize", place);
+    return () => { observer.disconnect(); window.removeEventListener("resize", place); };
+  }, [isOpen, alignment, resolvedAlign, minWidth, maxHeight]);
 
-  const normalizedItems = useMemo<ListPopupItem[]>(() => {
-    if (items) return items;
-    if (!entries) return [];
-    const convert = (d: DropdownItem, groupEnabled: boolean): ListPopupItem => ({
-      label: d.text,
-      summary: d.summary,
-      selected: d.selected,
-      disabled: !groupEnabled || d.enabled === false,
-      onClick: d.onClick,
-      children: d.children?.map((c) => convert(c, groupEnabled)),
-    });
-    return entries.flatMap((entry) =>
-      entry.items.map((item) => convert(item, entry.enabled ?? true)),
-    );
+  // Escape collapses submenu first (depth-2 cascading), then dismisses root popup.
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (submenu) {
+        setSubmenu(null);
+      } else {
+        onDismissRequest?.();
+      }
+    };
+    document.addEventListener("keydown", onKey, true);
+    return () => document.removeEventListener("keydown", onKey, true);
+  }, [isOpen, submenu, onDismissRequest]);
+
+  const groupedItems = useMemo<{ enabled: boolean; items: ListPopupItem[] }[]>(() => {
+    if (entries) {
+      const convert = (d: DropdownItem, groupEnabled: boolean): ListPopupItem => ({
+        label: d.text,
+        summary: d.summary,
+        icon: d.icon,
+        selected: d.selected,
+        disabled: !groupEnabled || d.enabled === false,
+        onClick: d.onClick,
+        children: d.children?.map((c) => convert(c, groupEnabled)),
+      });
+      return entries
+        .filter((e) => e.items.length > 0)
+        .map((entry) => ({
+          enabled: entry.enabled !== false,
+          items: entry.items.map((item) => convert(item, entry.enabled !== false)),
+        }));
+    }
+    if (items && items.length > 0) {
+      return [{ enabled: true, items }];
+    }
+    return [];
   }, [items, entries]);
 
-  if (!isOpen && !mounted) return null;
-
-  const activeItems = stack.length > 0 ? stack[stack.length - 1].items : normalizedItems;
-  const activeTitle = stack.length > 0 ? stack[stack.length - 1].title : null;
-  const scale = 0.78 + fraction * 0.22;
-  const alpha = Math.max(0, Math.min(1, fraction));
   const resolvedColors = dropdownColors ?? DropdownDefaults.dropdownColors();
+  const scale = 0.15 + fraction * 0.85;
+  const visibleSubmenu = submenu ?? (submenuFraction > 0.005 ? lastSubmenu : null);
+  const [secondaryTop, setSecondaryTop] = useState(0);
+  useLayoutEffect(() => {
+    const panel = secondaryRef.current;
+    const primary = popupRef.current;
+    if (!submenu || !panel || !primary) return;
+    const row = primary.querySelector<HTMLElement>('[aria-expanded="true"]');
+    if (!row) return;
+    const zoom = parseFloat(getComputedStyle(document.body).zoom) || 1;
+    const bottom = window.innerHeight / zoom - coords.top - 8;
+    const top = row.offsetTop - primary.scrollTop;
+    const h = panel.offsetHeight;
+    setSecondaryTop(top + h <= bottom ? top : Math.max(8 - coords.top, Math.min(bottom - h, top + row.offsetHeight - h)));
+  }, [submenu, coords]);
+  const origin = `${coords.originX * 100}% ${coords.originY * 100}%`;
+  const hidden = 100 * (1 - Math.min(1, Math.max(0, fraction)));
+  const arrow = useFolmeSpring(submenu ? 1 : 0, { damping: 0.95, response: submenu ? 0.2 : 0.3 });
+  const primaryShrink = 1 - 0.05 * submenuFraction;
 
-  return (
-    <>
-      {enableWindowDim ? (
+  const portalContent =
+    isOpen || mounted ? (
+      <>
         <div
-          onClick={onDismissRequest}
+          onClick={() => {
+            if (submenu) setSubmenu(null);
+            else onDismissRequest?.();
+          }}
           style={{
-            backgroundColor: "var(--miuix-window-dimming)",
-            opacity: alpha,
-            transition: isOpen ? "opacity 300ms ease-out" : "opacity 150ms ease-in",
+            backgroundColor: enableWindowDim ? "var(--miuix-window-dimming)" : "transparent",
+            opacity: enableWindowDim && mounted && isOpen ? 1 : 0,
+            transition: `opacity ${isOpen ? 300 : 150}ms cubic-bezier(.39,.575,.565,1)`,
           }}
           className="fixed inset-0 z-[100]"
         />
-      ) : (
-        <div onClick={onDismissRequest} className="fixed inset-0 z-[100]" />
-      )}
-
-      <div
-        ref={ref}
-        role="listbox"
-        style={{
-          opacity: alpha,
-          transform: `scale(${scale})`,
-          transformOrigin: resolvedAlign === "end" ? "top right" : "top left",
-          boxShadow: "0 12px 36px rgba(0, 0, 0, 0.16)",
-          minWidth,
-          maxHeight,
-          ...style,
-        }}
-        className={cn(
-          "absolute top-full z-[101] -mt-1 max-w-[288px] overflow-y-auto rounded-[16px] bg-[var(--miuix-surface-container-highest)]",
-          resolvedAlign === "end" ? "right-6" : "left-6",
-          className,
-        )}
-      >
-        {children && stack.length === 0 ? (
-          <DismissStateContext.Provider value={onDismissRequest}>
-            {children}
-          </DismissStateContext.Provider>
-        ) : (
-          <>
-            {activeTitle ? (
-              <button
-                type="button"
-                onClick={() => setStack((s) => s.slice(0, -1))}
-                className="flex w-full items-center gap-2 border-b border-[var(--miuix-divider-line)]/50 px-5 py-3 text-left text-[14px] font-semibold text-[var(--miuix-primary)] hover:bg-black/[0.03] dark:hover:bg-white/[0.04] cursor-pointer"
-              >
-                <span>‹</span>
-                <span>{activeTitle}</span>
-              </button>
-            ) : null}
-
-            {activeItems.map((item, idx) => {
-              const isFirst = idx === 0 && !activeTitle;
-              const isLast = idx === activeItems.length - 1;
-              const hasSubmenu = Boolean(item.children && item.children.length > 0);
-              return (
-                <button
-                  key={`${item.label}-${idx}`}
-                  type="button"
-                  role="option"
-                  aria-selected={Boolean(item.selected)}
-                  disabled={item.disabled}
-                  onClick={() => {
-                    if (item.disabled) return;
-                    if (hasSubmenu) {
-                      setStack((s) => [...s, { title: item.label, items: item.children! }]);
-                      return;
-                    }
-                    item.onClick?.();
-                    if (collapseOnSelection) {
-                      onDismissRequest?.();
-                    }
-                  }}
-                  style={{
-                    backgroundColor: item.selected
-                      ? resolvedColors.selectedContainerColor
-                      : resolvedColors.containerColor,
-                    color: item.selected
-                      ? resolvedColors.selectedContentColor
-                      : resolvedColors.contentColor,
-                  }}
-                  className={cn(
-                    "flex w-full items-center justify-between gap-4 px-5 text-left",
-                    isFirst ? "pt-4" : "pt-3",
-                    isLast ? "pb-4" : "pb-3",
-                    !item.selected && "hover:bg-black/[0.04] dark:hover:bg-white/[0.05]",
-                    item.disabled ? "opacity-40 cursor-not-allowed" : "cursor-pointer",
-                  )}
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate text-[16px] font-medium">{item.label}</div>
-                    {item.summary ? (
-                      <div
-                        className="truncate text-[14px]"
-                        style={{
-                          color: item.selected
-                            ? resolvedColors.selectedSummaryColor
-                            : resolvedColors.summaryColor,
-                        }}
-                      >
-                        {item.summary}
+        <div
+          style={{
+            position: "fixed",
+            left: coords.left,
+            top: coords.top,
+            width: "max-content",
+            opacity: mounted && isOpen ? 1 : 0,
+            transition: `opacity ${isOpen ? 200 : 150}ms cubic-bezier(.4,0,.2,1)`,
+            transform: `scale(${scale})`,
+            transformOrigin: origin,
+            clipPath: hidden > 0 ? `inset(${hidden * coords.originY}% 0 ${hidden * (1 - coords.originY)}% 0 round ${ListPopupDefaults.CornerRadius}px)` : undefined,
+            boxShadow: "0 12px 24px rgba(0, 0, 0, 0.16)",
+            borderRadius: ListPopupDefaults.CornerRadius,
+          }}
+          className="miuix-portal z-[101]"
+        >
+          {/* Primary panel (stays mounted underneath and shrinks to 0.95x when submenu opens) */}
+          <div
+            ref={popupSquircle.ref}
+            role="listbox"
+            style={{
+              ...popupSquircle.style,
+              minWidth,
+              maxWidth: ListPopupDefaults.MaxWidth,
+              maxHeight: coords.maxH,
+              backgroundColor: resolvedColors.containerColor,
+              transform: `scale(${primaryShrink.toFixed(4)})`,
+              transformOrigin: "center",
+              ...style,
+            }}
+            className={cn("overflow-y-auto overscroll-contain no-scrollbar", className)}
+          >
+            {children ? (
+              <DismissStateContext.Provider value={onDismissRequest}>
+                {children}
+              </DismissStateContext.Provider>
+            ) : (
+              groupedItems.map((group, gIdx) => {
+                const isFirstGroup = gIdx === 0;
+                const isLastGroup = gIdx === groupedItems.length - 1;
+                return (
+                  <React.Fragment key={gIdx}>
+                    {gIdx > 0 ? (
+                      <div className="px-5 py-1">
+                        <HorizontalDivider thickness={1.5} />
                       </div>
                     ) : null}
-                  </div>
-                  {hasSubmenu ? (
-                    <SymbolIcon
-                      symbol={Next}
-                      size={14}
-                      weight={SymbolWeights.Light}
-                      color="var(--miuix-on-surface-variant-summary)"
-                    />
-                  ) : item.selected ? (
-                    <SymbolIcon
-                      symbol={Ok}
-                      size={16}
-                      weight={SymbolWeights.Max}
-                      color={resolvedColors.selectedIndicatorColor}
-                    />
-                  ) : null}
-                </button>
-              );
-            })}
-          </>
-        )}
-      </div>
+                    {group.items.map((item, idx) => {
+                      const hasSubmenu = Boolean(item.children && item.children.length > 0);
+                      return (
+                        <DropdownImpl
+                          key={`${item.label}-${idx}`}
+                          text={item.label}
+                          summary={item.summary}
+                          icon={item.icon}
+                          isSelected={Boolean(item.selected)}
+                          enabled={!item.disabled}
+                          hasSubmenu={hasSubmenu}
+                          expanded={hasSubmenu && submenu?.items === item.children}
+                          isFirst={isFirstGroup && idx === 0}
+                          isLast={isLastGroup && idx === group.items.length - 1}
+                          dropdownColors={resolvedColors}
+                          onClick={() => {
+                            if (hasSubmenu && item.children) {
+                              setSubmenu({ title: item.label, items: item.children });
+                            } else {
+                              item.onClick?.();
+                              if (collapseOnSelection) onDismissRequest?.();
+                            }
+                          }}
+                        />
+                      );
+                    })}
+                  </React.Fragment>
+                );
+              })
+            )}
+            {submenu ? (
+              <div
+                aria-hidden="true"
+                onClick={() => setSubmenu(null)}
+                style={{
+                  backgroundColor: `rgba(0, 0, 0, ${(0.12 * submenuFraction).toFixed(3)})`,
+                }}
+                className="absolute inset-0 z-10 cursor-pointer"
+              />
+            ) : null}
+          </div>
+
+          <VerticalScrollBar key={submenu ? "secondary" : "primary"} scrollRef={submenu ? secondaryRef : popupRef} topInset={12} bottomInset={12} />
+          {/* Secondary cascading panel (depth-2 stacked morph) */}
+          {visibleSubmenu ? (
+            <div
+              ref={secondarySquircle.ref}
+              role="listbox"
+              aria-label={visibleSubmenu.title}
+              inert={submenu ? undefined : true}
+              style={{
+                ...secondarySquircle.style,
+                position: "absolute",
+                top: secondaryTop,
+                width: "max-content",
+                insetInlineEnd: resolvedAlign === "end" ? 0 : undefined,
+                insetInlineStart: resolvedAlign === "start" ? 0 : undefined,
+                minWidth,
+                maxWidth: ListPopupDefaults.MaxWidth,
+                maxHeight: maxHeight ?? "calc(100dvh - 16px)",
+                backgroundColor: resolvedColors.containerColor,
+                opacity: submenuFraction,
+                transform: `scale(${(0.95 + submenuFraction * 0.05).toFixed(4)})`,
+                clipPath: `inset(0 0 ${(1 - submenuFraction) * 70}% 0 round ${ListPopupDefaults.CornerRadius}px)`,
+                transformOrigin: "top center",
+                zIndex: 20,
+              }}
+              className="overflow-y-auto overscroll-contain no-scrollbar shadow-lg"
+            >
+              <button
+                type="button"
+                onClick={() => setSubmenu(null)}
+                style={{
+                  paddingLeft: DropdownDefaults.InsideHorizontalPadding,
+                  paddingRight: DropdownDefaults.InsideHorizontalPadding,
+                  paddingTop: DropdownDefaults.FirstLastVerticalPadding,
+                  paddingBottom: DropdownDefaults.MiddleVerticalPadding,
+                  color: resolvedColors.contentColor,
+                }}
+                className="flex w-full cursor-pointer items-center justify-between text-start text-[16px] font-medium hover:bg-black/[0.04] dark:hover:bg-white/[0.06]"
+              >
+                <span className="truncate">{visibleSubmenu.title}</span>
+                <span className="ms-3 flex h-4 w-4 items-center justify-center">
+                  <SymbolIcon
+                    symbol={Next}
+                    size={16}
+                    weight={SymbolWeights.Regular}
+                    style={{ transform: `rotate(${arrow * -90}deg)` }}
+                    className="rtl:-scale-x-100"
+                  />
+                </span>
+              </button>
+              <div className="px-5 py-1">
+                <HorizontalDivider thickness={1.5} />
+              </div>
+              {visibleSubmenu.items.map((item, idx) => (
+                <DropdownImpl
+                  key={`${item.label}-${idx}`}
+                  text={item.label}
+                  summary={item.summary}
+                  icon={item.icon}
+                  isSelected={Boolean(item.selected)}
+                  enabled={!item.disabled}
+                  isLast={idx === visibleSubmenu.items.length - 1}
+                  dropdownColors={resolvedColors}
+                  onClick={() => {
+                    item.onClick?.();
+                    if (collapseOnSelection) onDismissRequest?.();
+                  }}
+                />
+              ))}
+            </div>
+          ) : null}
+        </div>
+      </>
+    ) : null;
+
+  return (
+    <>
+      <span ref={anchorRef} aria-hidden="true" className="pointer-events-none hidden" />
+      {portalContent && typeof document !== "undefined"
+        ? createPortal(portalContent, document.body)
+        : portalContent}
     </>
   );
 }

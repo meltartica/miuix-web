@@ -1,15 +1,22 @@
-import React, { useEffect, useState, type CSSProperties } from "react";
-import { useFolmeSpring } from "../anim/folmeSpring";
-import { BasicComponent, type BasicComponentColors } from "../basic/BasicComponent";
+import { BasicComponent } from "../basic/BasicComponent";
+import React, { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import {
+  DropdownArrowEndAction,
+  DropdownDefaults,
+  type DropdownColors,
+  type DropdownEntry,
+  type DropdownItem,
+} from "../basic/Dropdown";
 import { IconButton } from "../basic/IconButton";
-import { type DropdownColors, type DropdownEntry, type DropdownItem } from "../basic/ListPopup";
-import { SymbolWeights } from "../icons/symbolDecoder";
-import { SymbolIcon } from "../icons/SymbolIcon";
-import { CallOutMenu, Next, Ok } from "../icons/symbols";
+import {
+  ListPopup,
+  type ListPopupItem,
+  type PopupPositionProviderAlign,
+} from "../basic/ListPopup";
 import { cn } from "../utils/cn";
 
 export interface DropdownMenuItem {
-  title: string;
+  label: string;
   summary?: string;
   icon?: React.ReactNode;
   selected?: boolean;
@@ -19,397 +26,260 @@ export interface DropdownMenuItem {
 }
 
 export interface DropdownMenuProps {
-  /** Standalone popup mode */
-  open?: boolean;
-  onDismissRequest?: () => void;
   items?: DropdownMenuItem[];
-  align?: "start" | "end";
-  enableWindowDim?: boolean;
-  /** Upstream BasicComponent wrapper mode */
-  title?: string;
-  titleColor?: BasicComponentColors;
-  summary?: string;
-  summaryColor?: BasicComponentColors;
-  entry?: DropdownEntry;
   entries?: DropdownEntry[];
-  dropdownColors?: DropdownColors;
-  startAction?: React.ReactNode;
-  bottomAction?: React.ReactNode;
-  insideMargin?: CSSProperties["padding"];
-  maxHeight?: number;
-  enabled?: boolean;
-  renderInRootScaffold?: boolean;
-  collapseOnSelection?: boolean;
+  /** Controlled expanded state */
+  expanded?: boolean;
   onExpandedChange?: (expanded: boolean) => void;
+  /** Initial state when uncontrolled */
+  defaultExpanded?: boolean;
+  enabled?: boolean;
+  title?: string;
+  summary?: string;
+  label?: string;
+  align?: "start" | "end";
+  alignment?: PopupPositionProviderAlign;
+  dropdownColors?: DropdownColors;
+  collapseOnSelection?: boolean;
+  minWidth?: number;
+  maxHeight?: number;
+  enableWindowDim?: boolean;
+  renderInRootScaffold?: boolean;
   className?: string;
   style?: CSSProperties;
+  children?: React.ReactNode;
 }
 
-const POPUP_SPRING = { damping: 0.82, stiffness: 362.5 } as const;
-
-function DropdownMenuPopup({
-  open,
-  onDismissRequest,
-  items,
-  align = "end",
-  enableWindowDim = true,
-  collapseOnSelection = true,
-  maxHeight,
-  className,
-}: {
-  open: boolean;
-  onDismissRequest: () => void;
-  items: DropdownMenuItem[];
-  align?: "start" | "end";
-  enableWindowDim?: boolean;
-  collapseOnSelection?: boolean;
-  maxHeight?: number;
-  className?: string;
-}) {
-  const [subMenuStack, setSubMenuStack] = useState<{ title: string; items: DropdownMenuItem[] }[]>(
-    [],
-  );
-  const [mounted, setMounted] = useState(open);
-
-  const fraction = useFolmeSpring(open ? 1 : 0, POPUP_SPRING);
-
-  useEffect(() => {
-    if (open) {
-      setMounted(true);
-    } else {
-      setSubMenuStack([]);
-      const t = setTimeout(() => setMounted(false), 220);
-      return () => clearTimeout(t);
-    }
-  }, [open]);
-
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onDismissRequest();
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [open, onDismissRequest]);
-
-  if (!open && !mounted) return null;
-
-  const currentItems =
-    subMenuStack.length > 0 ? subMenuStack[subMenuStack.length - 1].items : items;
-  const currentTitle =
-    subMenuStack.length > 0 ? subMenuStack[subMenuStack.length - 1].title : null;
-  const scale = 0.78 + fraction * 0.22;
-  const alpha = Math.max(0, Math.min(1, fraction));
-
-  return (
-    <>
-      {enableWindowDim ? (
-        <div
-          onClick={onDismissRequest}
-          style={{
-            backgroundColor: "var(--miuix-window-dimming)",
-            opacity: alpha,
-            transition: open ? "opacity 300ms ease-out" : "opacity 150ms ease-in",
-          }}
-          className="fixed inset-0 z-40"
-        />
-      ) : (
-        <div onClick={onDismissRequest} className="fixed inset-0 z-40" />
-      )}
-
-      <div
-        role="menu"
-        style={{
-          opacity: alpha,
-          transform: `scale(${scale})`,
-          transformOrigin: align === "end" ? "top right" : "top left",
-          boxShadow: "0 12px 36px rgba(0, 0, 0, 0.16)",
-          maxHeight,
-        }}
-        className={cn(
-          "absolute top-full z-50 mt-2 min-w-[200px] max-w-[288px] overflow-y-auto rounded-[16px] bg-[var(--miuix-surface-container)]",
-          align === "end" ? "right-0" : "left-0",
-          className,
-        )}
-      >
-        {currentTitle ? (
-          <button
-            type="button"
-            onClick={() => setSubMenuStack((s) => s.slice(0, -1))}
-            className="flex w-full items-center gap-2 border-b border-[var(--miuix-divider-line)]/50 px-5 py-3 text-left text-[14px] font-semibold text-[var(--miuix-primary)] hover:bg-black/[0.03] dark:hover:bg-white/[0.04] cursor-pointer"
-          >
-            <span>‹</span>
-            <span>{currentTitle}</span>
-          </button>
-        ) : null}
-
-        {currentItems.map((item, idx) => {
-          const isFirst = idx === 0 && !currentTitle;
-          const isLast = idx === currentItems.length - 1;
-          const hasSubmenu = Boolean(item.children && item.children.length > 0);
-          return (
-            <button
-              key={`${item.title}-${idx}`}
-              type="button"
-              role="menuitem"
-              disabled={item.disabled}
-              onClick={() => {
-                if (item.disabled) return;
-                if (hasSubmenu) {
-                  setSubMenuStack((s) => [...s, { title: item.title, items: item.children! }]);
-                  return;
-                }
-                item.onClick?.();
-                if (collapseOnSelection) {
-                  onDismissRequest();
-                }
-              }}
-              className={cn(
-                "flex w-full items-center justify-between gap-4 px-5 text-left",
-                isFirst ? "pt-4" : "pt-3",
-                isLast ? "pb-4" : "pb-3",
-                item.selected
-                  ? "bg-[var(--miuix-tertiary-container)] text-[var(--miuix-on-tertiary-container)]"
-                  : "text-[var(--miuix-on-surface)] hover:bg-black/[0.04] dark:hover:bg-white/[0.05]",
-                item.disabled ? "opacity-40 cursor-not-allowed" : "cursor-pointer",
-              )}
-            >
-              <div className="flex min-w-0 flex-1 items-center gap-2.5">
-                {item.icon ? <span className="shrink-0">{item.icon}</span> : null}
-                <div className="min-w-0 flex-1">
-                  <div className="truncate text-[16px] font-medium">{item.title}</div>
-                  {item.summary ? (
-                    <div className="truncate text-[14px] text-[var(--miuix-on-surface-variant-summary)]">
-                      {item.summary}
-                    </div>
-                  ) : null}
-                </div>
-              </div>
-              {hasSubmenu ? (
-                <SymbolIcon
-                  symbol={Next}
-                  size={14}
-                  weight={SymbolWeights.Light}
-                  color="var(--miuix-on-surface-variant-summary)"
-                />
-              ) : item.selected ? (
-                <SymbolIcon
-                  symbol={Ok}
-                  size={16}
-                  weight={SymbolWeights.Max}
-                  color="var(--miuix-on-tertiary-container)"
-                />
-              ) : null}
-            </button>
-          );
-        })}
-      </div>
-    </>
-  );
+function toListPopupEntries(
+  items?: DropdownMenuItem[],
+  entries?: DropdownEntry[],
+): DropdownEntry[] {
+  if (entries) return entries;
+  if (!items || items.length === 0) return [];
+  const convert = (it: DropdownMenuItem): DropdownItem => ({
+    text: it.label,
+    summary: it.summary,
+    icon: it.icon,
+    selected: it.selected,
+    enabled: !it.disabled,
+    onClick: it.onClick,
+    children: it.children?.map(convert),
+  });
+  return [{ items: items.map(convert), enabled: true }];
 }
 
 export function DropdownMenu({
-  open: openProp,
-  onDismissRequest,
   items,
-  align = "end",
-  enableWindowDim = true,
-  title,
-  titleColor,
-  summary,
-  summaryColor,
-  entry,
   entries,
-  startAction,
-  bottomAction,
-  insideMargin,
-  maxHeight,
-  enabled = true,
-  collapseOnSelection,
+  expanded: controlledExpanded,
   onExpandedChange,
+  defaultExpanded = false,
+  enabled = true,
+  title,
+  summary,
+  label,
+  align,
+  alignment,
+  dropdownColors,
+  collapseOnSelection,
+  minWidth = DropdownDefaults.MinWidth,
+  maxHeight,
+  enableWindowDim = true,
   className,
   style,
+  children,
 }: DropdownMenuProps) {
-  const [internalOpen, setInternalOpen] = useState(false);
+  const [internalOpen, setInternalOpen] = useState(defaultExpanded);
+  const [holdDown, setHoldDown] = useState(false);
+  const open = controlledExpanded ?? internalOpen;
+  const setOpen = (next: boolean) => {
+    if (next) setHoldDown(true);
+    setInternalOpen(next);
+    onExpandedChange?.(next);
+  };
 
-  if (title !== undefined) {
-    const resolvedEntries = entries ?? (entry ? [entry] : []);
-    const resolvedCollapse = collapseOnSelection ?? resolvedEntries.length <= 1;
-    const mappedItems: DropdownMenuItem[] = resolvedEntries.flatMap((g) =>
-      g.items.map((item) => ({
-        title: item.text,
-        summary: item.summary,
-        icon: item.icon,
-        selected: item.selected,
-        disabled: g.enabled === false || item.enabled === false,
-        onClick: item.onClick,
-      })),
-    );
-    const hasItems = mappedItems.length > 0;
-    const isEnabled = enabled && hasItems;
-    const actionColor = isEnabled
-      ? "var(--miuix-on-surface-variant-actions)"
-      : "var(--miuix-disabled-on-secondary-variant)";
-
-    const setExpanded = (next: boolean) => {
-      setInternalOpen(next);
-      onExpandedChange?.(next);
-    };
-
-    return (
-      <div className={cn("relative", className)} style={style}>
-        <BasicComponent
-          title={title}
-          titleColor={titleColor}
-          summary={summary}
-          summaryColor={summaryColor}
-          startAction={startAction}
-          bottomAction={bottomAction}
-          insideMargin={insideMargin}
-          enabled={isEnabled}
-          holdDownState={internalOpen}
-          onClick={() => setExpanded(!internalOpen)}
-          endActions={
-            <span className="inline-flex h-4 w-3.5 items-center justify-center overflow-visible">
-              <SymbolIcon
-                symbol={CallOutMenu}
-                size={32}
-                weight={SymbolWeights.Light}
-                color={actionColor}
-                className="shrink-0"
-              />
-            </span>
-          }
-        />
-        <DropdownMenuPopup
-          open={internalOpen}
-          onDismissRequest={() => setExpanded(false)}
-          items={mappedItems}
-          align={align}
-          enableWindowDim={enableWindowDim}
-          collapseOnSelection={resolvedCollapse}
-          maxHeight={maxHeight}
-        />
-      </div>
-    );
-  }
+  const resolvedEntries = useMemo(
+    () => toListPopupEntries(items, entries),
+    [items, entries],
+  );
+  const nonEmptyGroups = resolvedEntries.filter((g) => g.items.length > 0);
+  const hasItems = nonEmptyGroups.length > 0;
+  const isEnabled = enabled && hasItems;
+  const resolvedCollapse = collapseOnSelection ?? nonEmptyGroups.length <= 1;
 
   return (
-    <DropdownMenuPopup
-      open={openProp ?? false}
-      onDismissRequest={onDismissRequest ?? (() => {})}
-      items={items ?? []}
-      align={align}
-      enableWindowDim={enableWindowDim}
-      collapseOnSelection={collapseOnSelection ?? true}
-      maxHeight={maxHeight}
-      className={className}
-    />
+    <div className={cn("relative", !title && "inline-block", className)} style={style}>
+      {title ? <BasicComponent title={title} summary={summary} enabled={isEnabled}
+        holdDownState={holdDown} onClick={() => setOpen(!open)}
+        aria-expanded={open} aria-haspopup="listbox"
+        endActions={<DropdownArrowEndAction enabled={isEnabled} />} /> : <button
+        type="button"
+        disabled={!isEnabled}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={() => isEnabled && setOpen(!open)}
+        className={cn(
+          "inline-flex items-center gap-2 rounded-[10px] px-3 py-2 text-[14px] font-medium transition-colors",
+          isEnabled
+            ? "cursor-pointer hover:bg-black/[0.05] dark:hover:bg-white/[0.07]"
+            : "cursor-not-allowed opacity-40",
+          holdDown && "bg-black/[0.05] dark:bg-white/[0.07]",
+        )}
+      >
+        {children ?? <span>{label ?? "Menu"}</span>}
+        <DropdownArrowEndAction enabled={isEnabled} />
+      </button>}
+
+      {hasItems ? (
+        <ListPopup
+          show={open}
+          entries={resolvedEntries}
+          align={align}
+          alignment={alignment}
+          dropdownColors={dropdownColors}
+          collapseOnSelection={resolvedCollapse}
+          minWidth={minWidth}
+          maxHeight={maxHeight}
+          enableWindowDim={enableWindowDim}
+          onDismissRequest={() => setOpen(false)}
+          onDismissFinished={() => setHoldDown(false)}
+        />
+      ) : null}
+    </div>
   );
 }
 
 export interface IconDropdownMenuProps {
-  /** Legacy convenience props */
   icon?: React.ReactNode;
-  items?: DropdownMenuItem[];
-  align?: "start" | "end";
-  ariaLabel?: string;
-  /** Upstream IconDropdownMenu / IconCascadingDropdownMenu props */
-  entry?: DropdownEntry;
+  items?: DropdownMenuItem[] | ListPopupItem[];
   entries?: DropdownEntry[];
-  enabled?: boolean;
-  maxHeight?: number;
-  dropdownColors?: DropdownColors;
-  renderInRootScaffold?: boolean;
-  collapseOnSelection?: boolean;
+  expanded?: boolean;
   onExpandedChange?: (expanded: boolean) => void;
+  enabled?: boolean;
   backgroundColor?: string;
   cornerRadius?: number;
-  minHeight?: number;
   minWidth?: number;
-  children?: React.ReactNode;
+  minHeight?: number;
+  dropdownColors?: DropdownColors;
+  collapseOnSelection?: boolean;
+  align?: "start" | "end";
+  alignment?: PopupPositionProviderAlign;
+  maxHeight?: number;
+  enableWindowDim?: boolean;
+  renderInRootScaffold?: boolean;
+  surface?: React.CSSProperties;
+  ariaLabel?: string;
   className?: string;
   style?: CSSProperties;
+  children?: React.ReactNode;
 }
 
-function mapDropdownItem(item: DropdownItem, groupEnabled: boolean): DropdownMenuItem {
-  return {
-    title: item.text,
-    summary: item.summary,
-    icon: item.icon,
-    selected: item.selected,
-    disabled: !groupEnabled || item.enabled === false,
-    onClick: item.onClick,
-    children: item.children?.map((c) => mapDropdownItem(c, groupEnabled)),
-  };
-}
-
-export function IconDropdownMenu({
+function IconDropdownMenuImpl({
   icon,
   items,
-  align = "end",
-  ariaLabel = "Menu",
-  entry,
   entries,
-  enabled = true,
-  maxHeight,
-  collapseOnSelection,
+  expanded: controlledExpanded,
   onExpandedChange,
+  enabled = true,
   backgroundColor,
   cornerRadius,
-  minHeight,
   minWidth,
-  children,
+  minHeight,
+  dropdownColors,
+  collapseOnSelection,
+  defaultCollapseAllGroups = false,
+  align,
+  alignment,
+  maxHeight,
+  enableWindowDim = true,
+  surface,
+  ariaLabel = "More options",
   className,
   style,
-}: IconDropdownMenuProps) {
-  const [open, setOpen] = useState(false);
-
-  const resolvedEntries = entries ?? (entry ? [entry] : undefined);
-  const mappedItems: DropdownMenuItem[] = resolvedEntries
-    ? resolvedEntries.flatMap((g) =>
-        g.items.map((item) => mapDropdownItem(item, g.enabled !== false)),
-      )
-    : (items ?? []);
-  const resolvedCollapse =
-    collapseOnSelection ?? (resolvedEntries ? resolvedEntries.length <= 1 : true);
-  const isEnabled = enabled && mappedItems.length > 0;
-
-  const setExpanded = (next: boolean) => {
-    if (!isEnabled && next) return;
-    setOpen(next);
+  children,
+}: IconDropdownMenuProps & { defaultCollapseAllGroups?: boolean }) {
+  const [internalOpen, setInternalOpen] = useState(false);
+  const [holdDown, setHoldDown] = useState(false);
+  const open = controlledExpanded ?? internalOpen;
+  const setOpen = (next: boolean) => {
+    if (next) setHoldDown(true);
+    setInternalOpen(next);
     onExpandedChange?.(next);
   };
 
+  const resolvedEntries = useMemo<DropdownEntry[]>(() => {
+    if (entries) return entries;
+    if (!items || items.length === 0) return [];
+    const convert = (it: DropdownMenuItem | ListPopupItem): DropdownItem => ({
+      text: it.label,
+      summary: it.summary,
+      icon: it.icon,
+      selected: it.selected,
+      enabled: !it.disabled,
+      onClick: it.onClick,
+      children: it.children?.map(convert),
+    });
+    return [{ items: items.map(convert), enabled: true }];
+  }, [items, entries]);
+
+  const nonEmptyGroups = resolvedEntries.filter((g) => g.items.length > 0);
+  const hasItems = nonEmptyGroups.length > 0;
+  const isEnabled = enabled && hasItems;
+  const resolvedCollapse =
+    collapseOnSelection ?? (defaultCollapseAllGroups ? true : nonEmptyGroups.length <= 1);
+  const triggerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!isEnabled && open) setOpen(false);
+  }, [isEnabled, open]);
+
   return (
-    <div className={cn("relative inline-flex", className)} style={style}>
+    <div ref={triggerRef} className={cn("relative inline-block", className)} style={style}>
       <IconButton
-        holdDown={open}
+        aria-label={ariaLabel}
+        aria-haspopup="listbox"
+        aria-expanded={open}
         enabled={isEnabled}
+        holdDownState={holdDown}
         backgroundColor={backgroundColor}
         cornerRadius={cornerRadius}
-        minHeight={minHeight}
         minWidth={minWidth}
-        onClick={() => setExpanded(!open)}
-        aria-label={ariaLabel}
+        minHeight={minHeight}
+        onClick={() => isEnabled && setOpen(!open)}
       >
         {children ?? icon}
       </IconButton>
-      <DropdownMenu
-        open={open}
-        onDismissRequest={() => setExpanded(false)}
-        items={mappedItems}
-        align={align}
-        maxHeight={maxHeight}
-        collapseOnSelection={resolvedCollapse}
-      />
+
+      {hasItems ? (
+        <ListPopup
+          show={open}
+          entries={resolvedEntries}
+          align={align}
+          alignment={alignment}
+          dropdownColors={dropdownColors}
+          collapseOnSelection={resolvedCollapse}
+          maxHeight={maxHeight}
+          enableWindowDim={enableWindowDim}
+          style={surface}
+          onDismissRequest={() => setOpen(false)}
+          onDismissFinished={() => setHoldDown(false)}
+        />
+      ) : null}
     </div>
   );
+}
+
+export function IconDropdownMenu(props: IconDropdownMenuProps) {
+  return <IconDropdownMenuImpl {...props} />;
 }
 
 export const OverlayDropdownMenu = DropdownMenu;
 export const WindowDropdownMenu = DropdownMenu;
 export const OverlayIconDropdownMenu = IconDropdownMenu;
 export const WindowIconDropdownMenu = IconDropdownMenu;
-export const OverlayIconCascadingDropdownMenu = IconDropdownMenu;
-export const WindowIconCascadingDropdownMenu = IconDropdownMenu;
+
+export function OverlayIconCascadingDropdownMenu(props: IconDropdownMenuProps) {
+  return <IconDropdownMenuImpl {...props} defaultCollapseAllGroups />;
+}
+
+export const WindowIconCascadingDropdownMenu = OverlayIconCascadingDropdownMenu;

@@ -72,7 +72,7 @@ export const TooltipDefaults = {
 export interface TooltipState {
   isVisible: boolean;
   isPersistent: boolean;
-  show: () => void;
+  show: (keepOpen?: boolean) => void;
   dismiss: () => void;
   onDispose: () => void;
 }
@@ -100,14 +100,14 @@ export function rememberTooltipState(options?: {
     setIsVisible(false);
   }, [clearTimer]);
 
-  const show = useCallback(() => {
+  const show = useCallback((keepOpen = false) => {
     if (activeTooltipDismiss && activeTooltipDismiss !== dismiss) {
       activeTooltipDismiss();
     }
     activeTooltipDismiss = dismiss;
     clearTimer();
     setIsVisible(true);
-    if (!isPersistent) {
+    if (!isPersistent && !keepOpen) {
       timerRef.current = window.setTimeout(() => {
         setIsVisible(false);
       }, 1500);
@@ -388,7 +388,7 @@ export function TooltipBox({
         className={cn("relative inline-flex", className)}
         style={style}
         onMouseEnter={() => {
-          if (interactive) state.show();
+          if (interactive) state.show(true);
         }}
         onMouseLeave={() => {
           if (interactive && !state.isPersistent) state.dismiss();

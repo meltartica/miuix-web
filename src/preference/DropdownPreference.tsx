@@ -1,18 +1,17 @@
-import React, { useState, type CSSProperties } from "react";
+import React, { useMemo, useState, type CSSProperties } from "react";
 import { BasicComponent, type BasicComponentColors } from "../basic/BasicComponent";
 import {
-  ListPopup,
+  DropdownArrowEndAction,
   type DropdownColors,
   type DropdownEntry,
-} from "../basic/ListPopup";
-import { SymbolWeights } from "../icons/symbolDecoder";
-import { SymbolIcon } from "../icons/SymbolIcon";
-import { CallOutMenu } from "../icons/symbols";
-import { cn } from "../utils/cn";
+} from "../basic/Dropdown";
+import { ListPopup, type PopupPositionProviderAlign } from "../basic/ListPopup";
 
 export interface DropdownOption {
-  title: string;
+  label: string;
   summary?: string;
+  icon?: React.ReactNode;
+  disabled?: boolean;
 }
 
 export interface DropdownPreferenceProps {
@@ -20,21 +19,25 @@ export interface DropdownPreferenceProps {
   titleColor?: BasicComponentColors;
   summary?: string;
   summaryColor?: BasicComponentColors;
-  items?: Array<string | DropdownOption>;
+  /** Single-group list of string labels or option objects */
+  items?: (string | DropdownOption)[];
+  /** Multi-group upstream DropdownEntry list */
+  entries?: DropdownEntry[];
+  onExpandedChange?: (expanded: boolean) => void;
   selectedIndex?: number;
   onSelectedIndexChange?: (index: number) => void;
-  entry?: DropdownEntry;
-  entries?: DropdownEntry[];
-  collapseOnSelection?: boolean;
-  dropdownColors?: DropdownColors;
   startAction?: React.ReactNode;
+  endActions?: React.ReactNode;
   bottomAction?: React.ReactNode;
   insideMargin?: CSSProperties["padding"];
-  maxHeight?: number;
-  showValue?: boolean;
-  renderInRootScaffold?: boolean;
-  onExpandedChange?: (expanded: boolean) => void;
+  holdDownState?: boolean;
   enabled?: boolean;
+  enableWindowDim?: boolean;
+  collapseOnSelection?: boolean;
+  dropdownColors?: DropdownColors;
+  alignment?: PopupPositionProviderAlign;
+  maxHeight?: number;
+  renderInRootScaffold?: boolean;
   className?: string;
   style?: CSSProperties;
 }
@@ -45,49 +48,74 @@ export function DropdownPreference({
   summary,
   summaryColor,
   items,
+  entries,
+  onExpandedChange,
   selectedIndex = 0,
   onSelectedIndexChange,
-  entry,
-  entries,
-  collapseOnSelection,
-  dropdownColors,
   startAction,
   bottomAction,
   insideMargin,
-  maxHeight,
-  showValue = true,
-  renderInRootScaffold: _renderInRootScaffold,
-  onExpandedChange,
+  holdDownState = false,
   enabled = true,
+  enableWindowDim = true,
+  collapseOnSelection,
+  dropdownColors,
+  alignment = "End",
+  maxHeight,
   className,
   style,
 }: DropdownPreferenceProps) {
-  const [open, setOpen] = useState(false);
-
-  const setExpanded = (next: boolean) => {
-    setOpen(next);
+  const [open, setExpanded] = useState(false);
+  const setOpen = (next: boolean) => {
+    setExpanded(next);
     onExpandedChange?.(next);
   };
+  const [isHoldDown, setIsHoldDown] = useState(false);
 
-  const resolvedEntries: DropdownEntry[] | undefined =
-    entries ?? (entry ? [entry] : undefined);
-  const resolvedCollapse =
-    collapseOnSelection ?? (resolvedEntries ? resolvedEntries.length <= 1 : true);
+  const normalizedEntries = useMemo<DropdownEntry[]>(() => {
+    if (entries) return entries.filter((g) => g.items.length > 0);
+    if (!items || items.length === 0) return [];
+    return [
+      {
+        enabled: true,
+        items: items.map((opt, idx) => {
+          const o: DropdownOption = typeof opt === "string" ? { label: opt } : opt;
+          return {
+            text: o.label,
+            summary: o.summary,
+            icon: o.icon,
+            selected: idx === selectedIndex,
+            enabled: !o.disabled,
+            onClick: () => onSelectedIndexChange?.(idx),
+          };
+        }),
+      },
+    ];
+  }, [entries, items, selectedIndex, onSelectedIndexChange]);
 
-  const normalized = (items ?? []).map((item) =>
-    typeof item === "string" ? { title: item } : item,
-  );
-  const currentLabel = resolvedEntries
-    ? resolvedEntries
+  const hasEntries = normalizedEntries.length > 0;
+  const actualEnabled = enabled && hasEntries;
+  const resolvedCollapse = collapseOnSelection ?? normalizedEntries.length <= 1;
+
+  const selectedLabel = useMemo(() => {
+    if (entries) {
+      return normalizedEntries
         .flatMap((g) => g.items)
-        .find((i) => i.selected)?.text ?? ""
-    : normalized[selectedIndex]?.title ?? "";
-  const actionColor = enabled
+        .filter((i) => i.selected)
+        .map((i) => i.text)
+        .join("\n");
+    }
+    const raw = items?.[selectedIndex];
+    if (!raw) return "";
+    return typeof raw === "string" ? raw : raw.label;
+  }, [entries, normalizedEntries, items, selectedIndex]);
+
+  const actionColor = actualEnabled
     ? "var(--miuix-on-surface-variant-actions)"
     : "var(--miuix-disabled-on-secondary-variant)";
 
   return (
-    <div className={cn("relative", className)} style={style}>
+    <div className="relative">
       <BasicComponent
         title={title}
         titleColor={titleColor}
@@ -96,53 +124,46 @@ export function DropdownPreference({
         startAction={startAction}
         bottomAction={bottomAction}
         insideMargin={insideMargin}
-        enabled={enabled}
-        holdDownState={open}
-        onClick={() => setExpanded(!open)}
+        holdDownState={holdDownState || isHoldDown}
+        enabled={actualEnabled}
+        role="combobox"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={() => {
+          if (!actualEnabled) return;
+          setIsHoldDown(true);
+          setOpen(true);
+        }}
+        className={className}
+        style={style}
         endActions={
-          <div className="flex items-center gap-2">
-            {showValue && currentLabel ? (
-              <span className="text-[14px] text-[var(--miuix-on-surface-variant-summary)]">
-                {currentLabel}
+          <div className="flex min-w-0 items-center gap-2">
+            {selectedLabel ? (
+              <span
+                className="max-w-[160px] truncate whitespace-pre-line text-end text-[14px] leading-[19px]"
+                style={{ color: actionColor }}
+              >
+                {selectedLabel}
               </span>
             ) : null}
-            <span className="inline-flex h-4 w-3.5 items-center justify-center overflow-visible">
-              <SymbolIcon
-                symbol={CallOutMenu}
-                size={32}
-                weight={SymbolWeights.Light}
-                color={actionColor}
-                className="shrink-0"
-              />
-            </span>
+            <DropdownArrowEndAction enabled={actualEnabled} />
           </div>
         }
       />
 
-      {resolvedEntries ? (
+      {hasEntries ? (
         <ListPopup
-          open={open}
-          onDismissRequest={() => setExpanded(false)}
-          entries={resolvedEntries}
-          dropdownColors={dropdownColors}
+          show={open}
+          entries={normalizedEntries}
+          alignment={alignment}
+          enableWindowDim={enableWindowDim}
           collapseOnSelection={resolvedCollapse}
-          maxHeight={maxHeight}
-        />
-      ) : (
-        <ListPopup
-          open={open}
-          onDismissRequest={() => setExpanded(false)}
           dropdownColors={dropdownColors}
-          collapseOnSelection={resolvedCollapse}
           maxHeight={maxHeight}
-          items={normalized.map((opt, idx) => ({
-            label: opt.title,
-            summary: opt.summary,
-            selected: idx === selectedIndex,
-            onClick: () => onSelectedIndexChange?.(idx),
-          }))}
+          onDismissRequest={() => setOpen(false)}
+          onDismissFinished={() => setIsHoldDown(false)}
         />
-      )}
+      ) : null}
     </div>
   );
 }

@@ -1,24 +1,19 @@
-import React, { useState, type CSSProperties } from "react";
+import React, { useMemo, useState, type CSSProperties } from "react";
 import { BasicComponent, type BasicComponentColors } from "../basic/BasicComponent";
 import {
-  ListPopup,
+  DropdownArrowEndAction,
   type DropdownColors,
   type DropdownEntry,
   type DropdownItem,
-} from "../basic/ListPopup";
-import { GlassDialog } from "../glass/GlassDialog";
-import { RadioButtonPreference } from "./RadioButtonPreference";
-import { SymbolWeights } from "../icons/symbolDecoder";
-import { SymbolIcon } from "../icons/SymbolIcon";
-import { CallOutMenu } from "../icons/symbols";
-import { cn } from "../utils/cn";
+} from "../basic/Dropdown";
+import { ListPopup, type PopupPositionProviderAlign } from "../basic/ListPopup";
+import { OverlayDropdownDialog } from "./DropdownPopup";
 
 export interface SpinnerEntry {
   icon?: React.ReactNode;
   title?: string;
-  text?: string;
   summary?: string;
-  selected?: boolean;
+  label?: string;
   enabled?: boolean;
   onClick?: () => void;
 }
@@ -28,26 +23,33 @@ export interface SpinnerPreferenceProps {
   titleColor?: BasicComponentColors;
   summary?: string;
   summaryColor?: BasicComponentColors;
-  items?: Array<string | SpinnerEntry | DropdownItem>;
+  items?: (string | SpinnerEntry)[];
+  entries?: DropdownEntry[];
+  onExpandedChange?: (expanded: boolean) => void;
   selectedIndex?: number;
   onSelectedIndexChange?: (index: number) => void;
-  entry?: DropdownEntry;
-  entries?: DropdownEntry[];
-  collapseOnSelection?: boolean;
-  spinnerColors?: DropdownColors;
-  mode?: "popup" | "dialog";
-  dialogTitle?: string;
-  dialogButtonString?: string;
   startAction?: React.ReactNode;
   bottomAction?: React.ReactNode;
   insideMargin?: CSSProperties["padding"];
-  maxHeight?: number;
-  showValue?: boolean;
-  renderInRootScaffold?: boolean;
-  onExpandedChange?: (expanded: boolean) => void;
+  holdDownState?: boolean;
   enabled?: boolean;
+  mode?: "Popup" | "Dialog";
+  dialogTitle?: string;
+  dialogButtonString?: string;
+  dismissText?: string;
+  dropdownColors?: DropdownColors;
+  spinnerColors?: DropdownColors;
+  collapseOnSelection?: boolean;
+  alignment?: PopupPositionProviderAlign;
+  enableWindowDim?: boolean;
+  maxHeight?: number;
+  renderInRootScaffold?: boolean;
   className?: string;
   style?: CSSProperties;
+}
+
+function getEntryTitle(item: string | SpinnerEntry): string {
+  return typeof item === "string" ? item : (item.title ?? item.label ?? "");
 }
 
 export function SpinnerPreference({
@@ -56,79 +58,80 @@ export function SpinnerPreference({
   summary,
   summaryColor,
   items,
+  entries,
+  onExpandedChange,
   selectedIndex = 0,
   onSelectedIndexChange,
-  entry,
-  entries,
-  collapseOnSelection,
-  spinnerColors,
-  mode,
-  dialogTitle,
-  dialogButtonString,
   startAction,
   bottomAction,
   insideMargin,
-  maxHeight,
-  showValue = true,
-  renderInRootScaffold: _renderInRootScaffold,
-  onExpandedChange,
+  holdDownState = false,
   enabled = true,
+  mode = "Popup",
+  dialogTitle,
+  dialogButtonString,
+  dismissText,
+  dropdownColors,
+  spinnerColors,
+  collapseOnSelection,
+  alignment = "End",
+  enableWindowDim = true,
+  maxHeight,
   className,
   style,
 }: SpinnerPreferenceProps) {
-  const [open, setOpen] = useState(false);
-
-  const setExpanded = (next: boolean) => {
-    setOpen(next);
+  const [open, setExpanded] = useState(false);
+  const setOpen = (next: boolean) => {
+    setExpanded(next);
     onExpandedChange?.(next);
   };
+  const [isHoldDown, setIsHoldDown] = useState(false);
+  const resolvedColors = spinnerColors ?? dropdownColors;
 
-  const resolvedEntries: DropdownEntry[] | undefined =
-    entries ?? (entry ? [entry] : undefined);
-  const resolvedCollapse =
-    collapseOnSelection ?? (resolvedEntries ? resolvedEntries.length <= 1 : true);
-  const resolvedMode = mode ?? (dialogButtonString != null ? "dialog" : "popup");
+  const normalizedEntries = useMemo<DropdownEntry[]>(() => {
+    if (entries) return entries.filter((g) => g.items.length > 0);
+    if (!items || items.length === 0) return [];
+    const mapped: DropdownItem[] = items.map((opt, idx) => {
+      const isStr = typeof opt === "string";
+      const label = getEntryTitle(opt);
+      return {
+        text: label,
+        summary: isStr ? undefined : opt.summary,
+        icon: isStr ? undefined : opt.icon,
+        selected: idx === selectedIndex,
+        enabled: isStr ? true : opt.enabled !== false,
+        onClick: () => {
+          // Upstream order: onSelectedIndexChange then item.onClick.
+          onSelectedIndexChange?.(idx);
+          if (!isStr) opt.onClick?.();
+        },
+      };
+    });
+    return [{ items: mapped, enabled: true }];
+  }, [entries, items, selectedIndex, onSelectedIndexChange]);
 
-  const normalized: Array<{
-    icon?: React.ReactNode;
-    title: string;
-    summary?: string;
-    selected?: boolean;
-    disabled?: boolean;
-    onClick?: () => void;
-  }> = resolvedEntries
-    ? resolvedEntries.flatMap((g) =>
-        g.items.map((item) => ({
-          icon: item.icon,
-          title: item.text,
-          summary: item.summary,
-          selected: item.selected,
-          disabled: g.enabled === false || item.enabled === false,
-          onClick: item.onClick,
-        })),
-      )
-    : (items ?? []).map((item) => {
-        if (typeof item === "string") return { title: item };
-        const rec = item as SpinnerEntry;
-        return {
-          icon: rec.icon,
-          title: rec.title ?? rec.text ?? "",
-          summary: rec.summary,
-          selected: rec.selected,
-          disabled: rec.enabled === false,
-          onClick: rec.onClick,
-        };
-      });
+  const hasEntries = normalizedEntries.length > 0;
+  const actualEnabled = enabled && hasEntries;
+  const resolvedCollapse = collapseOnSelection ?? normalizedEntries.length <= 1;
 
-  const currentLabel = resolvedEntries
-    ? normalized.find((i) => i.selected)?.title ?? ""
-    : normalized[selectedIndex]?.title ?? "";
-  const actionColor = enabled
+  const selectedLabel = useMemo(() => {
+    if (entries) {
+      return normalizedEntries
+        .flatMap((g) => g.items)
+        .filter((i) => i.selected)
+        .map((i) => i.text)
+        .join("\n");
+    }
+    const raw = items?.[selectedIndex];
+    return raw ? getEntryTitle(raw) : "";
+  }, [entries, normalizedEntries, items, selectedIndex]);
+
+  const actionColor = actualEnabled
     ? "var(--miuix-on-surface-variant-actions)"
     : "var(--miuix-disabled-on-secondary-variant)";
 
   return (
-    <div className={cn("relative", className)} style={style}>
+    <div className="relative">
       <BasicComponent
         title={title}
         titleColor={titleColor}
@@ -137,84 +140,61 @@ export function SpinnerPreference({
         startAction={startAction}
         bottomAction={bottomAction}
         insideMargin={insideMargin}
-        enabled={enabled}
-        holdDownState={open}
-        onClick={() => setExpanded(!open)}
+        holdDownState={holdDownState || isHoldDown}
+        enabled={actualEnabled}
+        role="combobox"
+        aria-haspopup={mode === "Dialog" ? "dialog" : "listbox"}
+        aria-expanded={open}
+        onClick={() => {
+          if (!actualEnabled) return;
+          setIsHoldDown(true);
+          setOpen(true);
+        }}
+        className={className}
+        style={style}
         endActions={
-          <div className="flex items-center gap-2">
-            {showValue && currentLabel ? (
-              <span className="text-[14px] text-[var(--miuix-on-surface-variant-summary)]">
-                {currentLabel}
+          <div className="flex min-w-0 items-center gap-2">
+            {selectedLabel ? (
+              <span
+                className="max-w-[160px] truncate whitespace-pre-line text-end text-[14px] leading-[19px]"
+                style={{ color: actionColor }}
+              >
+                {selectedLabel}
               </span>
             ) : null}
-            <span className="inline-flex h-4 w-3.5 items-center justify-center overflow-visible">
-              <SymbolIcon
-                symbol={CallOutMenu}
-                size={32}
-                weight={SymbolWeights.Light}
-                color={actionColor}
-                className="shrink-0"
-              />
-            </span>
+            <DropdownArrowEndAction enabled={actualEnabled} />
           </div>
         }
       />
 
-      {resolvedMode === "popup" ? (
-        resolvedEntries ? (
-          <ListPopup
-            open={open}
-            onDismissRequest={() => setExpanded(false)}
-            entries={resolvedEntries}
-            dropdownColors={spinnerColors}
-            collapseOnSelection={resolvedCollapse}
-            maxHeight={maxHeight}
-          />
-        ) : (
-          <ListPopup
-            open={open}
-            onDismissRequest={() => setExpanded(false)}
-            dropdownColors={spinnerColors}
-            collapseOnSelection={resolvedCollapse}
-            maxHeight={maxHeight}
-            items={normalized.map((opt, idx) => ({
-              label: opt.title,
-              summary: opt.summary,
-              selected: opt.selected ?? idx === selectedIndex,
-              disabled: opt.disabled,
-              onClick: () => {
-                opt.onClick?.();
-                onSelectedIndexChange?.(idx);
-              },
-            }))}
-          />
-        )
-      ) : (
-        <GlassDialog
+      {hasEntries && mode === "Popup" ? (
+        <ListPopup
           show={open}
-          onDismissRequest={() => setExpanded(false)}
+          entries={normalizedEntries}
+          alignment={alignment}
+          enableWindowDim={enableWindowDim}
+          collapseOnSelection={resolvedCollapse}
+          dropdownColors={resolvedColors}
+          maxHeight={maxHeight}
+          onDismissRequest={() => setOpen(false)}
+          onDismissFinished={() => setIsHoldDown(false)}
+        />
+      ) : null}
+
+      {hasEntries && mode === "Dialog" ? (
+        <OverlayDropdownDialog
+          show={open}
           title={dialogTitle ?? title}
-          dismissText={dialogButtonString ?? "Cancel"}
-        >
-          <div className="max-h-[50vh] overflow-y-auto rounded-[16px] bg-[var(--miuix-surface-container-high)]/60">
-            {normalized.map((opt, idx) => (
-              <RadioButtonPreference
-                key={`${opt.title}-${idx}`}
-                title={opt.title}
-                summary={opt.summary}
-                startAction={opt.icon}
-                enabled={!opt.disabled}
-                selected={opt.selected ?? idx === selectedIndex}
-                onClick={() => {
-                  opt.onClick?.();
-                  onSelectedIndexChange?.(idx);
-                  if (resolvedCollapse) setExpanded(false);
-                }}
-              />
-            ))}
-          </div>
-        </GlassDialog>
-      )}
+          entries={normalizedEntries}
+          dismissText={dialogButtonString ?? dismissText ?? "Cancel"}
+          dropdownColors={resolvedColors}
+          onDismissRequest={() => setOpen(false)}
+          onDismissFinished={() => setIsHoldDown(false)}
+          onItemClick={() => {
+            if (resolvedCollapse) setOpen(false);
+          }}
+        />
+      ) : null}
     </div>
   );
 }
