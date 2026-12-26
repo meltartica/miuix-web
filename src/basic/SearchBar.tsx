@@ -1,7 +1,8 @@
 import { type CSSProperties, type ReactNode } from "react";
 import { SymbolIcon } from "../icons/SymbolIcon";
-import { Search as SearchSymbol } from "../icons/symbols";
+import { Search as SearchSymbol } from "../icons/symbols/Search";
 import { cn } from "../utils/cn";
+import { SearchClearButton } from "./SearchClearButton";
 
 export const SearchBarDefaults = {
   InsideMargin: { width: 12, height: 0 } as const,
@@ -73,8 +74,8 @@ export function InputField({
         >
           <SymbolIcon
             symbol={SearchSymbol}
-            size={18}
-            color="var(--miuix-on-surface-variant-actions)"
+            size={20}
+            color="var(--miuix-on-surface-container-high)"
           />
         </span>
       )}
@@ -85,39 +86,32 @@ export function InputField({
         onFocus={() => {
           if (enabled && !expanded) onExpandedChange?.(true);
         }}
+        onKeyDown={(e) => {
+          if (e.key === "Escape" && expanded) {
+            onExpandedChange?.(false);
+            e.currentTarget.blur();
+          }
+        }}
         onChange={(e) => onQueryChange(e.target.value)}
-        placeholder={label}
-        className="w-full bg-transparent font-normal text-[var(--miuix-on-surface)] placeholder:text-[var(--miuix-on-surface-variant-actions)] focus:outline-none"
+        placeholder={expanded ? "" : label}
+        className="w-full bg-transparent font-medium text-[var(--miuix-on-surface)] placeholder:text-[var(--miuix-on-surface-container-high)] focus:outline-none"
         style={{
           fontSize: SearchBarDefaults.InputFieldFontSize,
+          caretColor: "var(--miuix-primary)",
           ...textStyle,
         }}
       />
       {trailingIcon !== undefined ? (
         trailingIcon
       ) : query.length > 0 ? (
-        <button
-          type="button"
-          aria-label="Clear search"
-          onClick={() => onQueryChange("")}
+        <span
           style={{
-            marginLeft: SearchBarDefaults.TrailingIconStartPadding,
-            marginRight: SearchBarDefaults.TrailingIconEndPadding,
+            marginInlineStart: SearchBarDefaults.TrailingIconStartPadding,
+            marginInlineEnd: SearchBarDefaults.TrailingIconEndPadding,
           }}
-          className="miuix-sink flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--miuix-on-surface-variant-actions)] text-[var(--miuix-surface-container)] cursor-pointer"
         >
-          <svg
-            width="11"
-            height="11"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="3"
-            strokeLinecap="round"
-          >
-            <path d="M18 6 6 18M6 6l12 12" />
-          </svg>
-        </button>
+          <SearchClearButton onClick={() => onQueryChange("")} />
+        </span>
       ) : (
         <span style={{ width: SearchBarDefaults.TrailingIconEndPadding }} className="shrink-0" />
       )}

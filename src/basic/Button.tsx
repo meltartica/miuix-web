@@ -1,4 +1,5 @@
 import React from "react";
+import { useSquircleClip } from "../squircle/useSquircle";
 import { cn } from "../utils/cn";
 
 export interface ButtonColors {
@@ -76,6 +77,7 @@ export function Button({
   ...rest
 }: ButtonProps) {
   const isDisabled = disabled ?? (enabled === false);
+  const squircle = useSquircleClip<HTMLButtonElement>({ cornerRadius });
   const resolvedColors: ButtonColors =
     colors ??
     (variant === "primary"
@@ -91,10 +93,11 @@ export function Button({
 
   return (
     <button
+      ref={squircle.ref}
       type={type}
       disabled={isDisabled}
       style={{
-        borderRadius: cornerRadius,
+        ...squircle.style,
         minWidth,
         minHeight,
         padding: insideMargin,
@@ -103,7 +106,7 @@ export function Button({
         ...style,
       }}
       className={cn(
-        "miuix-sink inline-flex items-center justify-center gap-2 text-[17px] font-medium leading-none",
+        "miuix-sink inline-flex items-center justify-center gap-2 text-[17px] font-normal leading-[23px]",
         !isDisabled && (variant === "primary" || variant === "danger" ? "hover:brightness-105" : "hover:brightness-95 dark:hover:brightness-110"),
         isDisabled ? "cursor-not-allowed" : "cursor-pointer",
         className,

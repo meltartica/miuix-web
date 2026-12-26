@@ -1,5 +1,6 @@
 import React, { useRef, useState } from "react";
 import { MiuixSpringPresets, useFolmeSpring } from "../anim/folmeSpring";
+import { useSquircleClip } from "../squircle/useSquircle";
 import { cn } from "../utils/cn";
 
 export type PressFeedbackType = "none" | "sink" | "tilt";
@@ -18,7 +19,8 @@ export const CardDefaults = {
   }),
 } as const;
 
-export interface CardProps {
+export interface CardProps extends React.AriaAttributes {
+  role?: React.AriaRole;
   children: React.ReactNode;
   className?: string;
   style?: React.CSSProperties;
@@ -42,9 +44,12 @@ export function Card({
   holdDownState = false,
   onClick,
   onLongPress,
+  role,
+  ...aria
 }: CardProps) {
   const isClickable = Boolean(onClick || onLongPress);
   const ref = useRef<HTMLDivElement>(null);
+  const squircle = useSquircleClip<HTMLDivElement>({ cornerRadius, externalRef: ref });
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const longPressedRef = useRef(false);
   const [pressed, setPressed] = useState(false);
@@ -120,8 +125,9 @@ export function Card({
 
   return (
     <div
-      ref={ref}
-      role={isClickable ? "button" : undefined}
+      ref={squircle.ref}
+      {...aria}
+      role={role ?? (isClickable ? "button" : undefined)}
       tabIndex={isClickable ? 0 : undefined}
       onClick={isClickable ? handleClick : undefined}
       onKeyDown={
@@ -139,7 +145,7 @@ export function Card({
       onPointerLeave={clearHold}
       onPointerCancel={clearHold}
       style={{
-        borderRadius: cornerRadius,
+        ...squircle.style,
         padding: insideMargin || undefined,
         backgroundColor: colors.color,
         color: colors.contentColor,

@@ -63,7 +63,7 @@ export function Badge({
         paddingRight: hasContent ? BadgeDefaults.HorizontalPadding : 0,
       }}
       className={cn(
-        "inline-flex items-center justify-center rounded-full text-[11px] font-medium leading-[16px] whitespace-nowrap",
+        "inline-flex items-center justify-center rounded-full text-[11px] font-normal leading-[16px] whitespace-nowrap",
         className,
       )}
     >
@@ -103,7 +103,7 @@ export function BadgedBox({
       {badge ? (
         <span
           style={{
-            left: `calc(100% - ${horizOffset}px)`,
+            insetInlineStart: `calc(100% - ${horizOffset}px)`,
             bottom: `calc(100% - ${vertOffset}px)`,
           }}
           className="pointer-events-none absolute z-10 inline-flex"

@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { SymbolIcon } from "../icons/SymbolIcon";
-import { Next } from "../icons/symbols";
+import { Next } from "../icons/symbols/Next";
 import { cn } from "../utils/cn";
 
 function obtainDampingDistance(normalizedInput: number, range: number): number {
@@ -404,7 +404,7 @@ export function BreadcrumbBar({
                     style={{ color: enabled ? colors.separatorColor : colors.disabledColor }}
                     className="mx-1 inline-flex h-4 w-2.5 shrink-0 items-center justify-center overflow-visible"
                   >
-                    <SymbolIcon symbol={Next} size={32} className="shrink-0" />
+                    <SymbolIcon symbol={Next} size={32} className="shrink-0 rtl:-scale-x-100" />
                   </span>
                 ) : null}
               </div>

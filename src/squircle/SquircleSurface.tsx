@@ -1,159 +1,378 @@
-import React, { createContext, useContext, useMemo } from "react";
+import React, { useId, useMemo } from "react";
 import { cn } from "../utils/cn";
+import {
+  addSquircleRect,
+  addSquircleRectToContext,
+  createSquircleRectSvgPath,
+  createSquircleSvgPath,
+  SquircleDefaults,
+} from "./SquirclePath";
+import {
+  isSquircleEnabled,
+  SquircleEnabledContext,
+  SquircleProvider,
+  useSquircleClip,
+  useSquircleEnabled,
+  useSquircleGeometry,
+} from "./useSquircle";
 
-const SquircleEnabledContext = createContext(true);
+export {
+  addSquircleRect,
+  addSquircleRectToContext,
+  createSquircleRectSvgPath,
+  createSquircleSvgPath,
+  isSquircleEnabled,
+  SquircleDefaults,
+  SquircleEnabledContext,
+  SquircleProvider,
+  useSquircleClip,
+  useSquircleEnabled,
+  useSquircleGeometry,
+};
 
-export const SquircleDefaults = {
-  Extension: 1.1,
-  ExtensionMin: 1.0,
-  ExtensionMax: 2.0,
-} as const;
-
-export function SquircleProvider({
-  enabled = true,
-  children,
-}: {
-  enabled?: boolean;
-  children: React.ReactNode;
-}) {
-  return (
-    <SquircleEnabledContext.Provider value={enabled}>
-      {children}
-    </SquircleEnabledContext.Provider>
-  );
-}
-
-export function useSquircleEnabled(): boolean {
-  return useContext(SquircleEnabledContext);
-}
-
-export const isSquircleEnabled = useSquircleEnabled;
-
-/**
- * Generates an SVG path approximating an Apple/HyperOS continuous squircle (superellipse).
- */
-export function createSquircleSvgPath(
-  width: number,
-  height: number,
-  cornerRadius: number,
-  smoothing = 0.6,
-): string {
-  if (width <= 0 || height <= 0) return "";
-  const maxR = Math.min(width, height) / 2;
-  const r = Math.max(0, Math.min(cornerRadius, maxR));
-  if (r === 0) return `M0,0 H${width} V${height} H0 Z`;
-
-  const c = r * (1 + smoothing * 0.45);
-  const k = r * 0.447715; // cubic handle
-
-  return [
-    `M${c},0`,
-    `H${width - c}`,
-    `C${width - k},0 ${width},${k} ${width},${c}`,
-    `V${height - c}`,
-    `C${width},${height - k} ${width - k},${height} ${width - c},${height}`,
-    `H${c}`,
-    `C${k},${height} 0,${height - k} 0,${height - c}`,
-    `V${c}`,
-    `C0,${k} ${k},0 ${c},0`,
-    "Z",
-  ].join(" ");
-}
-
-export const addSquircleRect = createSquircleSvgPath;
-
-export interface SquircleSurfaceProps {
+export interface SquircleCornerProps {
   cornerRadius?: number;
-  smoothing?: number;
+  topStart?: number;
+  topEnd?: number;
+  bottomEnd?: number;
+  bottomStart?: number;
+  topLeft?: number;
+  topRight?: number;
+  bottomRight?: number;
+  bottomLeft?: number;
+  absolute?: boolean;
   extension?: number;
+  /** @deprecated Ignored; upstream `SquirclePath` derives exact smoothing from `extension`. */
+  smoothing?: number;
+}
+
+export interface SquircleSurfaceProps
+  extends SquircleCornerProps,
+    Omit<React.HTMLAttributes<HTMLDivElement>, "color"> {
   color?: string;
   borderColor?: string;
   borderWidth?: number;
-  className?: string;
-  style?: React.CSSProperties;
-  children?: React.ReactNode;
+  clip?: boolean;
 }
 
-export function SquircleSurface({
+function mergeBoxShadow(base: string | undefined, extra: string | undefined): string | undefined {
+  if (!extra) return base;
+  if (!base || base === "none") return extra;
+  return `${base}, ${extra}`;
+}
+
+/**
+ * Fill + clip (+ optional inner stroke) behind a continuous squircle silhouette.
+ * Inner stroke is clipped to the outer squircle outline with `strokeWidth = 2 * borderWidth`
+ * and rendered behind `{children}` to match upstream `SquircleBorder.kt` with zero layout shift.
+ */
+export const SquircleSurface = React.forwardRef<HTMLDivElement, SquircleSurfaceProps>(
+  function SquircleSurface(
+    {
+      cornerRadius = 16,
+      topStart,
+      topEnd,
+      bottomEnd,
+      bottomStart,
+      topLeft,
+      topRight,
+      bottomRight,
+      bottomLeft,
+      absolute = false,
+      extension = SquircleDefaults.Extension,
+      smoothing: _smoothing,
+      color = "var(--miuix-surface-container)",
+      borderColor,
+      borderWidth = 0,
+      clip = true,
+      className,
+      style,
+      children,
+      ...rest
+    },
+    ref,
+  ) {
+    const squircleEnabled = useSquircleEnabled();
+    const rawClipId = useId();
+    const clipId = `miuix-sq-clip-${rawClipId.replace(/:/g, "")}`;
+
+    const geo = useSquircleGeometry<HTMLDivElement>({
+      cornerRadius,
+      topStart,
+      topEnd,
+      bottomEnd,
+      bottomStart,
+      topLeft,
+      topRight,
+      bottomRight,
+      bottomLeft,
+      absolute,
+      extension,
+      externalRef: ref,
+    });
+
+    const resolvedBorderColor = borderColor ?? "var(--miuix-outline)";
+    const hasSvgBorder = squircleEnabled && borderWidth > 0 && Boolean(geo.path);
+    const hasFallbackBorder = !squircleEnabled && borderWidth > 0;
+    const fallbackShadow = hasFallbackBorder
+      ? `inset 0 0 0 ${borderWidth}px ${resolvedBorderColor}`
+      : undefined;
+
+    const mergedStyle = useMemo<React.CSSProperties>(
+      () => ({
+        position: "relative",
+        backgroundColor: color,
+        borderRadius: geo.cssBorderRadius,
+        clipPath: clip ? geo.clipPath : undefined,
+        WebkitClipPath: clip ? geo.clipPath : undefined,
+        ...style,
+        boxShadow: mergeBoxShadow(style?.boxShadow, fallbackShadow),
+      }),
+      [color, geo.cssBorderRadius, geo.clipPath, clip, style, fallbackShadow],
+    );
+
+    return (
+      <div
+        ref={geo.ref}
+        style={mergedStyle}
+        className={cn(clip && "overflow-hidden", className)}
+        {...rest}
+      >
+        {hasSvgBorder ? (
+          <svg
+            aria-hidden="true"
+            width={geo.width}
+            height={geo.height}
+            viewBox={`0 0 ${geo.width} ${geo.height}`}
+            className="pointer-events-none absolute inset-0"
+            style={{ zIndex: 0 }}
+          >
+            <defs>
+              <clipPath id={clipId}>
+                <path d={geo.path} />
+              </clipPath>
+            </defs>
+            <path
+              d={geo.path}
+              clipPath={`url(#${clipId})`}
+              fill="none"
+              stroke={resolvedBorderColor}
+              strokeWidth={borderWidth * 2}
+            />
+          </svg>
+        ) : null}
+        {children}
+      </div>
+    );
+  },
+);
+
+export interface SquircleBackgroundProps
+  extends SquircleCornerProps,
+    Omit<React.HTMLAttributes<HTMLDivElement>, "color"> {
+  color?: string;
+}
+
+/**
+ * Non-clipping squircle fill — mirrors `Modifier.squircleBackground`.
+ * Descendants are NOT clipped; the background is painted as an SVG path behind children.
+ */
+export const SquircleBackground = React.forwardRef<HTMLDivElement, SquircleBackgroundProps>(
+  function SquircleBackground(
+    {
+      cornerRadius = 16,
+      topStart,
+      topEnd,
+      bottomEnd,
+      bottomStart,
+      topLeft,
+      topRight,
+      bottomRight,
+      bottomLeft,
+      absolute = false,
+      extension = SquircleDefaults.Extension,
+      smoothing: _smoothing,
+      color = "var(--miuix-surface-container)",
+      className,
+      style,
+      children,
+      ...rest
+    },
+    ref,
+  ) {
+    const squircleEnabled = useSquircleEnabled();
+    const geo = useSquircleGeometry<HTMLDivElement>({
+      cornerRadius,
+      topStart,
+      topEnd,
+      bottomEnd,
+      bottomStart,
+      topLeft,
+      topRight,
+      bottomRight,
+      bottomLeft,
+      absolute,
+      extension,
+      externalRef: ref,
+    });
+
+    const useSvgFill = squircleEnabled && Boolean(geo.path);
+
+    return (
+      <div
+        ref={geo.ref}
+        style={{
+          position: "relative",
+          backgroundColor: useSvgFill ? undefined : color,
+          borderRadius: useSvgFill ? undefined : geo.cssBorderRadius,
+          ...style,
+        }}
+        className={className}
+        {...rest}
+      >
+        {useSvgFill ? (
+          <svg
+            aria-hidden="true"
+            width={geo.width}
+            height={geo.height}
+            viewBox={`0 0 ${geo.width} ${geo.height}`}
+            className="pointer-events-none absolute inset-0"
+            style={{ zIndex: 0 }}
+          >
+            <path d={geo.path} fill={color} />
+          </svg>
+        ) : null}
+        {children}
+      </div>
+    );
+  },
+);
+
+/** Clip-only squircle wrapper — mirrors `Modifier.squircleClip`. */
+export const SquircleClip = React.forwardRef<
+  HTMLDivElement,
+  Omit<SquircleSurfaceProps, "color">
+>(function SquircleClip(props, ref) {
+  return <SquircleSurface ref={ref} color="transparent" {...props} />;
+});
+
+export interface SquircleBorderProps extends SquircleCornerProps {
+  /** Direct stroke width in px, or a getter for deferred reads. */
+  width: number | (() => number);
+  /** Direct stroke color, or a getter for deferred reads. */
+  color: string | (() => string);
+  className?: string;
+  style?: React.CSSProperties;
+}
+
+/**
+ * Standalone inner-stroke overlay matching upstream `Modifier.squircleBorder`.
+ * Place inside a `position: relative` container.
+ */
+export function SquircleBorder({
+  width,
+  color,
   cornerRadius = 16,
-  smoothing = 0.6,
-  color = "var(--miuix-surface-container)",
-  borderColor,
-  borderWidth = 0,
+  topStart,
+  topEnd,
+  bottomEnd,
+  bottomStart,
+  topLeft,
+  topRight,
+  bottomRight,
+  bottomLeft,
+  absolute = false,
+  extension = SquircleDefaults.Extension,
   className,
   style,
-  children,
-}: SquircleSurfaceProps) {
+}: SquircleBorderProps) {
   const squircleEnabled = useSquircleEnabled();
-  const rootRef = React.useRef<HTMLDivElement>(null);
-  const [size, setSize] = React.useState<{ w: number; h: number }>({ w: 0, h: 0 });
+  const rawClipId = useId();
+  const clipId = `miuix-sq-bdr-${rawClipId.replace(/:/g, "")}`;
+  const resolvedWidth = typeof width === "function" ? width() : width;
+  const resolvedColor = typeof color === "function" ? color() : color;
 
-  React.useLayoutEffect(() => {
-    const el = rootRef.current;
-    if (!el || !squircleEnabled) return;
-    const measure = () => {
-      const w = el.offsetWidth;
-      const h = el.offsetHeight;
-      setSize((prev) => (prev.w === w && prev.h === h ? prev : { w, h }));
-    };
-    measure();
-    if (typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [squircleEnabled]);
+  const geo = useSquircleGeometry<HTMLDivElement>({
+    cornerRadius,
+    topStart,
+    topEnd,
+    bottomEnd,
+    bottomStart,
+    topLeft,
+    topRight,
+    bottomRight,
+    bottomLeft,
+    absolute,
+    extension,
+  });
 
-  const clipPath = useMemo(() => {
-    if (!squircleEnabled || size.w <= 0 || size.h <= 0) return undefined;
-    const path = createSquircleSvgPath(size.w, size.h, cornerRadius, smoothing);
-    return path ? `path('${path}')` : undefined;
-  }, [squircleEnabled, size.w, size.h, cornerRadius, smoothing]);
+  if (!(resolvedWidth > 0)) return null;
 
-  const borderPath = useMemo(() => {
-    if (!squircleEnabled || borderWidth <= 0 || size.w <= 0 || size.h <= 0) return "";
-    const inset = borderWidth / 2;
-    const innerW = Math.max(0, size.w - borderWidth);
-    const innerH = Math.max(0, size.h - borderWidth);
-    if (innerW <= 0 || innerH <= 0) return "";
-    const raw = createSquircleSvgPath(innerW, innerH, Math.max(0, cornerRadius - inset), smoothing);
-    return raw;
-  }, [squircleEnabled, borderWidth, size.w, size.h, cornerRadius, smoothing]);
+  if (!squircleEnabled || !geo.path) {
+    return (
+      <div
+        ref={geo.ref}
+        aria-hidden="true"
+        className={cn("pointer-events-none absolute inset-0", className)}
+        style={{
+          borderRadius: geo.cssBorderRadius,
+          boxShadow: `inset 0 0 0 ${resolvedWidth}px ${resolvedColor}`,
+          ...style,
+        }}
+      />
+    );
+  }
 
   return (
     <div
-      ref={rootRef}
-      style={{
-        position: "relative",
-        backgroundColor: color,
-        borderRadius: cornerRadius,
-        border:
-          !squircleEnabled && borderWidth > 0
-            ? `${borderWidth}px solid ${borderColor ?? "var(--miuix-outline)"}`
-            : undefined,
-        clipPath,
-        WebkitClipPath: clipPath,
-        ...style,
-      }}
-      className={cn("overflow-hidden", className)}
+      ref={geo.ref}
+      aria-hidden="true"
+      className={cn("pointer-events-none absolute inset-0", className)}
+      style={style}
     >
-      {children}
-      {squircleEnabled && borderWidth > 0 && borderPath ? (
-        <svg
-          aria-hidden="true"
-          width={size.w}
-          height={size.h}
-          viewBox={`0 0 ${size.w} ${size.h}`}
-          className="pointer-events-none absolute inset-0"
-        >
-          <path
-            d={borderPath}
-            transform={`translate(${borderWidth / 2}, ${borderWidth / 2})`}
-            fill="none"
-            stroke={borderColor ?? "var(--miuix-outline)"}
-            strokeWidth={borderWidth}
-          />
-        </svg>
-      ) : null}
+      <svg
+        width={geo.width}
+        height={geo.height}
+        viewBox={`0 0 ${geo.width} ${geo.height}`}
+        className="block h-full w-full"
+      >
+        <defs>
+          <clipPath id={clipId}>
+            <path d={geo.path} />
+          </clipPath>
+        </defs>
+        <path
+          d={geo.path}
+          clipPath={`url(#${clipId})`}
+          fill="none"
+          stroke={resolvedColor}
+          strokeWidth={resolvedWidth * 2}
+        />
+      </svg>
     </div>
   );
 }
+
+/** Physical-corner variant of `SquircleBackground` (never flipped by RTL). */
+export const AbsoluteSquircleBackground = React.forwardRef<
+  HTMLDivElement,
+  Omit<SquircleBackgroundProps, "absolute">
+>(function AbsoluteSquircleBackground(props, ref) {
+  return <SquircleBackground ref={ref} absolute {...props} />;
+});
+
+/** Physical-corner variant of `SquircleClip` (never flipped by RTL). */
+export const AbsoluteSquircleClip = React.forwardRef<
+  HTMLDivElement,
+  Omit<SquircleSurfaceProps, "color" | "absolute">
+>(function AbsoluteSquircleClip(props, ref) {
+  return <SquircleClip ref={ref} absolute {...props} />;
+});
+
+/** Physical-corner variant of `SquircleSurface` (never flipped by RTL). */
+export const AbsoluteSquircleSurface = React.forwardRef<
+  HTMLDivElement,
+  Omit<SquircleSurfaceProps, "absolute">
+>(function AbsoluteSquircleSurface(props, ref) {
+  return <SquircleSurface ref={ref} absolute {...props} />;
+});

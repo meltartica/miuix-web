@@ -1,4 +1,5 @@
 import React from "react";
+import { useSquircleClip } from "../squircle/useSquircle";
 import { cn } from "../utils/cn";
 
 export const IconButtonDefaults = {
@@ -40,24 +41,28 @@ export function IconButton({
   const h = size ?? minHeight;
   const isCircle = cornerRadius * 2 >= Math.min(w, h);
   const isHeld = holdDown || holdDownState;
+  const squircle = useSquircleClip<HTMLButtonElement>({
+    cornerRadius,
+    enabled: !isCircle && cornerRadius > 0,
+  });
 
   return (
     <button
+      ref={squircle.ref}
       type={type}
       disabled={isDisabled}
       style={{
         minWidth: w,
         minHeight: h,
-        borderRadius: isCircle ? 9999 : cornerRadius,
-        backgroundColor: isHeld
-          ? "var(--miuix-surface-container-high)"
-          : backgroundColor,
+        ...(isCircle ? { borderRadius: 9999 } : squircle.style),
+        backgroundColor:
+          backgroundColor ?? (isHeld ? "var(--miuix-surface-container-high)" : undefined),
         ...style,
       }}
       className={cn(
-        "miuix-sink inline-flex shrink-0 items-center justify-center text-[var(--miuix-on-surface)]",
-        !isHeld && !backgroundColor && "bg-transparent hover:bg-black/[0.05] dark:hover:bg-white/[0.08]",
-        isDisabled ? "cursor-not-allowed" : "cursor-pointer",
+        "relative inline-flex shrink-0 items-center justify-center",
+        !isDisabled && !isHeld && !backgroundColor && "bg-transparent hover:bg-black/[0.05] dark:hover:bg-white/[0.08]",
+        isDisabled ? "cursor-not-allowed opacity-40" : "cursor-pointer",
         className,
       )}
       {...rest}

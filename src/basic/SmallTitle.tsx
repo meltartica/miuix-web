@@ -32,7 +32,7 @@ export function SmallTitle({
     >
       <Text
         text={text}
-        style={MiuixTextStyles.subtitle}
+        style={{ ...MiuixTextStyles.subtitle, lineHeight: "19px", letterSpacing: "0.04em" }}
         color={textColor}
       >
         {children}

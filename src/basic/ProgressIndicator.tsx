@@ -19,8 +19,8 @@ export const ProgressIndicatorDefaults = {
   ): ProgressIndicatorColors => ({
     foregroundColor: options?.foregroundColor ?? "var(--miuix-primary)",
     disabledForegroundColor:
-      options?.disabledForegroundColor ?? "var(--miuix-disabled-primary)",
-    backgroundColor: options?.backgroundColor ?? "var(--miuix-slider-bg)",
+      options?.disabledForegroundColor ?? "var(--miuix-disabled-primary-slider)",
+    backgroundColor: options?.backgroundColor ?? "var(--miuix-secondary-container)",
   }),
 } as const;
 
@@ -98,12 +98,12 @@ export function LinearProgressIndicator({
   style,
 }: LinearProgressIndicatorProps) {
   const isDeterminate = typeof progress === "number";
-  const pct = isDeterminate ? Math.max(0, Math.min(1, progress)) * 100 : 0;
+  const frac = isDeterminate ? Math.max(0, Math.min(1, progress)) : 0;
 
   return (
     <div
       role="progressbar"
-      aria-valuenow={isDeterminate ? Math.round(pct) : undefined}
+      aria-valuenow={isDeterminate ? Math.round(frac * 100) : undefined}
       style={{
         height,
         backgroundColor: colors.backgroundColor,
@@ -115,14 +115,13 @@ export function LinearProgressIndicator({
         <div
           className="h-full rounded-full"
           style={{
-            width: `${pct}%`,
-            minWidth: height,
+            width: `calc(${height}px + (100% - ${height}px) * ${frac})`,
             backgroundColor: colors.foregroundColor,
           }}
         />
       ) : (
         <div
-          className="miuix-indeterminate-bar h-full w-1/2 rounded-full"
+          className="miuix-indeterminate-bar h-full w-[45%] rounded-full"
           style={{ backgroundColor: colors.foregroundColor }}
         />
       )}

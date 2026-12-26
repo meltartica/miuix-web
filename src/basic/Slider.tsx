@@ -1,4 +1,5 @@
 import React, { useRef, useState } from "react";
+import { useFolmeSpring } from "../anim/folmeSpring";
 import { cn } from "../utils/cn";
 
 export type SliderHapticEffect = "none" | "edge" | "step";
@@ -25,16 +26,13 @@ export const SliderDefaults = {
   },
   sliderColors: (options?: Partial<SliderColors>): SliderColors => ({
     foregroundColor: options?.foregroundColor ?? "var(--miuix-primary)",
-    disabledForegroundColor:
-      options?.disabledForegroundColor ?? "var(--miuix-disabled-primary-slider)",
+    disabledForegroundColor: options?.disabledForegroundColor ?? "var(--miuix-disabled-primary-slider)",
     backgroundColor: options?.backgroundColor ?? "var(--miuix-slider-bg)",
-    disabledBackgroundColor:
-      options?.disabledBackgroundColor ?? "var(--miuix-slider-bg)",
-    thumbColor: options?.thumbColor ?? "#ffffff",
-    disabledThumbColor: options?.disabledThumbColor ?? "rgba(255, 255, 255, 0.7)",
+    disabledBackgroundColor: options?.disabledBackgroundColor ?? "var(--miuix-disabled-secondary)",
+    thumbColor: options?.thumbColor ?? "var(--miuix-on-primary)",
+    disabledThumbColor: options?.disabledThumbColor ?? "var(--miuix-disabled-on-primary)",
     keyPointColor: options?.keyPointColor ?? "var(--miuix-slider-key-point)",
-    keyPointForegroundColor:
-      options?.keyPointForegroundColor ?? "var(--miuix-slider-key-point-fg)",
+    keyPointForegroundColor: options?.keyPointForegroundColor ?? "var(--miuix-slider-key-point-fg)",
   }),
 } as const;
 
@@ -44,9 +42,13 @@ export interface SliderProps {
   onValueChangeFinished?: () => void;
   min?: number;
   max?: number;
+  /** Number of evenly spaced values between the endpoints. Zero is continuous. */
+  steps?: number;
+  /** Optional web increment in value units. Positive steps take priority. */
   step?: number;
   enabled?: boolean;
   disabled?: boolean;
+  reverseDirection?: boolean;
   colors?: SliderColors;
   hapticEffect?: SliderHapticEffect;
   showKeyPoints?: boolean;
@@ -57,303 +59,278 @@ export interface SliderProps {
   style?: React.CSSProperties;
 }
 
-export function Slider({
-  value,
-  onValueChange,
-  onValueChangeFinished,
-  min = 0,
-  max = 1,
-  step = 0.01,
-  enabled,
-  disabled,
-  colors,
-  showKeyPoints = false,
-  keyPoints,
-  magnetThreshold = 0.02,
-  height = SliderDefaults.MinHeight,
-  className,
-  style,
-}: SliderProps) {
-  const isDisabled = disabled ?? (enabled === false);
-  const trackRef = useRef<HTMLDivElement>(null);
-  const [dragging, setDragging] = useState(false);
-  const span = max > min ? max - min : 1;
-  const ratio = Math.max(0, Math.min(1, (value - min) / span));
-  const thumbRadius = height / 2;
-  const thumbSize = height * 0.80;
-  const keyPointSize = height / 3.75;
+export interface VerticalSliderProps extends Omit<SliderProps, "height"> {
+  width?: number;
+}
 
-  const updateFromClientX = (clientX: number) => {
-    const rect = trackRef.current?.getBoundingClientRect();
-    if (!rect || rect.width <= height) return;
-    const rawRatio = Math.max(
-      0,
-      Math.min(1, (clientX - rect.left - thumbRadius) / (rect.width - height)),
-    );
-    if (keyPoints?.length && magnetThreshold > 0) {
-      for (const kp of keyPoints) {
-        const kpRatio = (kp - min) / span;
-        if (Math.abs(rawRatio - kpRatio) <= magnetThreshold) {
-          onValueChange(kp);
-          return;
-        }
+export interface RangeSliderProps
+  extends Omit<SliderProps, "value" | "onValueChange" | "reverseDirection"> {
+  value: [number, number];
+  onValueChange: (value: [number, number]) => void;
+}
+
+export function Slider(props: SliderProps) {
+  return <SliderTrack {...props} />;
+}
+
+export function VerticalSlider({ width, ...props }: VerticalSliderProps) {
+  return <SliderTrack {...props} height={width} vertical />;
+}
+
+export function RangeSlider(props: RangeSliderProps) {
+  return <SliderTrack {...props} />;
+}
+
+const unit = (v: number) => Math.max(0, Math.min(1, v));
+
+function useProgress(value: number, dragging: boolean) {
+  return unit(
+    useFolmeSpring(value, {
+      damping: dragging ? 0.9 : 0.96,
+      stiffness: dragging ? 1755 : 322,
+      precision: 0.0001,
+    }),
+  );
+}
+
+type Thumb = 0 | 1;
+type TrackProps = (SliderProps | RangeSliderProps) & { vertical?: boolean };
+
+function isRange(props: TrackProps): props is RangeSliderProps {
+  return Array.isArray(props.value);
+}
+
+function SliderTrack(props: TrackProps) {
+  const {
+    min = 0,
+    max = 1,
+    steps = 0,
+    step = 0,
+    vertical = false,
+    height: size = SliderDefaults.MinHeight,
+    colors = SliderDefaults.sliderColors(),
+    keyPoints,
+    showKeyPoints = false,
+    magnetThreshold = 0.02,
+    hapticEffect = SliderDefaults.DefaultHapticEffect,
+    onValueChangeFinished,
+    className,
+    style,
+  } = props;
+  const disabled = props.disabled ?? props.enabled === false;
+  const reverse = !isRange(props) && !!props.reverseDirection;
+  const range = isRange(props);
+  const [start, end] = range ? props.value : [min, props.value];
+  const span = max - min;
+  const fraction = (v: number) => (span > 0 ? unit((v - min) / span) : 0);
+  const intervals = steps > 0 ? Math.floor(steps) + 1 : 0;
+  const ticks = showKeyPoints
+    ? (keyPoints?.map(fraction) ??
+      (intervals ? Array.from({ length: intervals + 1 }, (_, i) => i / intervals) : []))
+    : [];
+  const [active, setActive] = useState<Thumb | null>(null);
+  const [hover, setHover] = useState<Thumb | null>(null);
+  const gesture = useRef<{ pointer: number; thumb: Thumb; offset: number; last: number } | null>(null);
+  const low = useProgress(fraction(start), active === 0);
+  const high = useProgress(fraction(end), active === 1);
+  const markerSize = range ? SliderDefaults.KeyPointRadius * 2 : (size * 2) / 7.5;
+  const distance = (f: number) => `calc(${f} * (100% - ${size}px))`;
+  const from = vertical ? (reverse ? "top" : "bottom") : reverse ? "insetInlineEnd" : "insetInlineStart";
+  const to = vertical ? (reverse ? "bottom" : "top") : reverse ? "insetInlineStart" : "insetInlineEnd";
+
+  function resolve(f: number) {
+    if (intervals) return min + (span * Math.round(f * intervals)) / intervals;
+    let best = magnetThreshold;
+    let result = f;
+    for (const point of keyPoints ?? []) {
+      const d = Math.abs(f - fraction(point));
+      if (d < best) {
+        best = d;
+        result = fraction(point);
       }
     }
-    const raw = min + rawRatio * span;
-    const stepped = step > 0 ? Math.round(raw / step) * step : raw;
-    onValueChange(Math.max(min, Math.min(max, Number(stepped.toFixed(6)))));
-  };
+    if (step > 0 && result === f) return Math.min(max, min + Math.round((f * span) / step) * step);
+    return min + result * span;
+  }
 
+  function change(thumb: Thumb, next: number) {
+    const v = Math.max(thumb === 0 ? min : start, Math.min(thumb === 0 ? end : max, next));
+    const prev = gesture.current?.last ?? (thumb === 0 ? start : end);
+    if (prev === v) return;
+    if (gesture.current) gesture.current.last = v;
+    const atStep = keyPoints ? keyPoints.includes(v) : intervals > 0 || step > 0;
+    if (hapticEffect !== "none" && (v === min || v === max || (hapticEffect === "step" && atStep)))
+      navigator.vibrate?.(5);
+    if (isRange(props)) props.onValueChange(thumb === 0 ? [v, end] : [start, v]);
+    else props.onValueChange(v);
+  }
+
+  function position(e: React.PointerEvent<HTMLDivElement>) {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const rtl = getComputedStyle(e.currentTarget).direction === "rtl";
+    const length = Math.max(1, (vertical ? rect.height : rect.width) - size);
+    const coord = vertical
+      ? rect.bottom - e.clientY
+      : rtl
+        ? rect.right - e.clientX
+        : e.clientX - rect.left;
+    const f = (coord - size / 2) / length;
+    const raw = reverse ? 1 - f : f;
+    const thumb: Thumb = range && Math.abs(raw - low) < Math.abs(raw - high) ? 0 : 1;
+    const offset = raw - (thumb === 0 ? low : high);
+    return { raw, thumb, offset, hit: Math.abs(offset * length) <= size * 0.61 };
+  }
+
+  function down(e: React.PointerEvent<HTMLDivElement>) {
+    if (disabled || !e.isPrimary || e.button !== 0 || gesture.current) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const { raw, thumb, hit, offset } = position(e);
+    gesture.current = {
+      pointer: e.pointerId,
+      thumb,
+      offset: hit ? offset : 0,
+      last: thumb === 0 ? start : end,
+    };
+    setActive(thumb);
+    if (!hit) change(thumb, resolve(unit(raw)));
+  }
+  function move(e: React.PointerEvent<HTMLDivElement>) {
+    if (disabled || !e.isPrimary) return;
+    const { raw, thumb, hit } = position(e);
+    const drag = gesture.current;
+    if (!drag) {
+      if (e.pointerType === "mouse") setHover(hit ? thumb : null);
+      return;
+    }
+    if (drag.pointer !== e.pointerId) return;
+    const f = unit(raw - drag.offset);
+    if (range && start === end) {
+      drag.thumb = f < fraction(start) ? 0 : 1;
+      setActive(drag.thumb);
+    }
+    change(drag.thumb, resolve(f));
+  }
+  function finish(e: React.PointerEvent<HTMLDivElement>) {
+    if (gesture.current?.pointer !== e.pointerId) return;
+    gesture.current = null;
+    setActive(null);
+    if (e.type === "pointerup") onValueChangeFinished?.();
+  }
+  const semantics = (thumb: Thumb) => ({
+    role: "slider",
+    "aria-orientation": vertical ? ("vertical" as const) : ("horizontal" as const),
+    "aria-valuemin": thumb === 0 ? min : start,
+    "aria-valuemax": thumb === 0 ? end : max,
+    "aria-valuenow": thumb === 0 ? start : end,
+    "aria-disabled": disabled,
+    tabIndex: disabled ? -1 : 0,
+    onKeyDown: (e: React.KeyboardEvent) => {
+      if (disabled) return;
+      const rtl = !vertical && getComputedStyle(e.currentTarget).direction === "rtl";
+      const delta = intervals ? span / intervals : step > 0 ? step : span / 20;
+      const current = thumb === 0 ? start : end;
+      let target: number;
+      if (e.key === "Home") target = min;
+      else if (e.key === "End") target = max;
+      else if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) {
+        const forward = e.key === "ArrowUp" || e.key === (rtl ? "ArrowLeft" : "ArrowRight");
+        target = current + (forward !== reverse ? delta : -delta);
+      } else return;
+      e.preventDefault();
+      change(thumb, resolve(fraction(target)));
+      onValueChangeFinished?.();
+    },
+  });
+  const cross = vertical ? "left" : "top";
+  function dot(f: number, diameter: number): React.CSSProperties {
+    return {
+      position: "absolute",
+      [cross]: (size - diameter) / 2,
+      [from]: `calc(${distance(f)} + ${(size - diameter) / 2}px)`,
+      width: diameter,
+      height: diameter,
+      borderRadius: "50%",
+    };
+  }
   return (
     <div
-      ref={trackRef}
-      role="slider"
-      aria-valuemin={min}
-      aria-valuemax={max}
-      aria-valuenow={value}
-      aria-disabled={disabled}
-      tabIndex={disabled ? -1 : 0}
-      onPointerDown={(e) => {
-        if (disabled || e.button !== 0) return;
-        e.currentTarget.setPointerCapture?.(e.pointerId);
-        setDragging(true);
-        updateFromClientX(e.clientX);
-      }}
-      onPointerMove={(e) => {
-        if (disabled || !dragging) return;
-        updateFromClientX(e.clientX);
-      }}
-      onPointerUp={(e) => {
-        if (!dragging) return;
-        e.currentTarget.releasePointerCapture?.(e.pointerId);
-        setDragging(false);
-        onValueChangeFinished?.();
-      }}
-      onPointerCancel={() => setDragging(false)}
-      onKeyDown={(e) => {
-        if (isDisabled) return;
-        const delta = step > 0 ? step : span / 20;
-        if (e.key === "ArrowRight" || e.key === "ArrowUp") {
-          e.preventDefault();
-          onValueChange(Math.min(max, value + delta));
-          onValueChangeFinished?.();
-        } else if (e.key === "ArrowLeft" || e.key === "ArrowDown") {
-          e.preventDefault();
-          onValueChange(Math.max(min, value - delta));
-          onValueChangeFinished?.();
-        }
-      }}
+      {...(range
+        ? { role: "group", "aria-label": "Range slider", "aria-disabled": disabled }
+        : semantics(1))}
+      onPointerDown={down}
+      onPointerMove={move}
+      onPointerUp={finish}
+      onPointerCancel={finish}
+      onLostPointerCapture={finish}
+      onPointerLeave={() => setHover(null)}
+      onClick={(e) => e.stopPropagation()}
       style={{
-        height,
-        backgroundColor: isDisabled
-          ? (colors?.disabledBackgroundColor ?? "var(--miuix-slider-bg)")
-          : (colors?.backgroundColor ?? "var(--miuix-slider-bg)"),
+        ...(vertical ? { width: size, minHeight: 120 } : { height: size }),
+        backgroundColor: disabled ? colors.disabledBackgroundColor : colors.backgroundColor,
         ...style,
       }}
       className={cn(
-        "relative flex w-full touch-none items-center overflow-hidden rounded-full select-none",
-        isDisabled ? "opacity-50 cursor-not-allowed" : "cursor-pointer",
+        "relative touch-none overflow-hidden rounded-full select-none",
+        !vertical && "w-full",
+        disabled ? "cursor-not-allowed" : "cursor-pointer",
         className,
       )}
     >
-      <div
-        className="h-full rounded-full"
+      <span
+        aria-hidden
+        className="absolute inset-0 transition-colors duration-150"
+        style={{ backgroundColor: active !== null ? "rgb(0 0 0 / 4.4%)" : undefined }}
+      />
+      <span
+        aria-hidden
+        className="absolute rounded-full"
         style={{
-          width: `calc(${ratio} * (100% - ${height}px) + ${height}px)`,
-          backgroundColor: isDisabled
-            ? (colors?.disabledForegroundColor ?? "var(--miuix-disabled-primary-slider)")
-            : (colors?.foregroundColor ?? "var(--miuix-primary)"),
+          [cross]: 0,
+          [vertical ? "width" : "height"]: size,
+          [from]: distance(low),
+          [to]: distance(1 - high),
+          backgroundColor: disabled ? colors.disabledForegroundColor : colors.foregroundColor,
         }}
       />
-
-      {showKeyPoints &&
-        keyPoints?.map((kp) => {
-          const kpRatio = Math.max(0, Math.min(1, (kp - min) / span));
-          const isSelected = kpRatio <= ratio + 1e-6;
-          return (
-            <span
-              key={kp}
-              aria-hidden="true"
-              style={{
-                left: `calc(${thumbRadius}px + ${kpRatio} * (100% - ${height}px))`,
-                width: keyPointSize,
-                height: keyPointSize,
-                backgroundColor: isSelected
-                  ? "var(--miuix-slider-key-point-fg)"
-                  : "var(--miuix-slider-key-point)",
-              }}
-              className="pointer-events-none absolute top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full"
-            />
-          );
-        })}
-
-      <span
-        aria-hidden="true"
+      {ticks.map((f, i) => (
+        <span
+          key={i}
+          aria-hidden
+          style={{
+            ...dot(f, markerSize),
+            backgroundColor:
+              f >= low && f <= high ? colors.keyPointForegroundColor : colors.keyPointColor,
+          }}
+        />
+      ))}
+      {range && (
+        <Knob
+          {...semantics(0)}
+          aria-label="Minimum value"
+          pressed={active === 0 || hover === 0}
+          style={{
+            ...dot(low, size * 0.72),
+            backgroundColor: disabled ? colors.disabledThumbColor : colors.thumbColor,
+          }}
+        />
+      )}
+      <Knob
+        {...(range ? { ...semantics(1), "aria-label": "Maximum value" } : { "aria-hidden": true })}
+        pressed={active === 1 || hover === 1}
         style={{
-          left: `calc(${thumbRadius}px + ${ratio} * (100% - ${height}px))`,
-          width: thumbSize,
-          height: thumbSize,
-          transform: `translate(-50%, -50%) scale(${dragging ? 1.127 : 1})`,
-          transition: "transform 150ms cubic-bezier(0.22, 1, 0.36, 1)",
+          ...dot(high, size * 0.72),
+          backgroundColor: disabled ? colors.disabledThumbColor : colors.thumbColor,
         }}
-        className="pointer-events-none absolute top-1/2 rounded-full bg-white shadow-[0_1px_4px_rgba(0,0,0,0.18)]"
       />
     </div>
   );
 }
 
-export interface RangeSliderProps {
-  value: [number, number];
-  onValueChange: (value: [number, number]) => void;
-  min?: number;
-  max?: number;
-  step?: number;
-  disabled?: boolean;
-  showKeyPoints?: boolean;
-  keyPoints?: number[];
-  height?: number;
-  className?: string;
-}
-
-export function RangeSlider({
-  value,
-  onValueChange,
-  min = 0,
-  max = 100,
-  step = 1,
-  disabled = false,
-  showKeyPoints = false,
-  keyPoints,
-  height = 28,
-  className,
-}: RangeSliderProps) {
-  const trackRef = useRef<HTMLDivElement>(null);
-  const draggingThumb = useRef<0 | 1 | null>(null);
-  const [activeThumb, setActiveThumb] = useState<0 | 1 | null>(null);
-
-  const [start, end] = value;
-  const span = max > min ? max - min : 1;
-  const startRatio = Math.max(0, Math.min(1, (start - min) / span));
-  const endRatio = Math.max(startRatio, Math.min(1, (end - min) / span));
-  const thumbRadius = height / 2;
-  const thumbSize = height * 0.80;
-  const keyPointSize = height / 3.75;
-
-  const valueFromClientX = (clientX: number) => {
-    const rect = trackRef.current?.getBoundingClientRect();
-    if (!rect || rect.width <= height) return start;
-    const ratio = Math.max(
-      0,
-      Math.min(1, (clientX - rect.left - thumbRadius) / (rect.width - height)),
-    );
-    const raw = min + ratio * span;
-    const stepped = step > 0 ? Math.round(raw / step) * step : raw;
-    return Math.max(min, Math.min(max, Number(stepped.toFixed(6))));
-  };
-
-  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (disabled || e.button !== 0) return;
-    e.currentTarget.setPointerCapture?.(e.pointerId);
-    const v = valueFromClientX(e.clientX);
-    const distStart = Math.abs(v - start);
-    const distEnd = Math.abs(v - end);
-    const thumb: 0 | 1 = distStart <= distEnd ? 0 : 1;
-    draggingThumb.current = thumb;
-    setActiveThumb(thumb);
-    if (thumb === 0) {
-      onValueChange([Math.min(v, end), end]);
-    } else {
-      onValueChange([start, Math.max(v, start)]);
-    }
-  };
-
-  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (disabled || draggingThumb.current === null) return;
-    const v = valueFromClientX(e.clientX);
-    if (draggingThumb.current === 0) {
-      onValueChange([Math.min(v, end), end]);
-    } else {
-      onValueChange([start, Math.max(v, start)]);
-    }
-  };
-
-  const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (draggingThumb.current === null) return;
-    e.currentTarget.releasePointerCapture?.(e.pointerId);
-    draggingThumb.current = null;
-    setActiveThumb(null);
-  };
-
-  return (
-    <div
-      ref={trackRef}
-      role="group"
-      aria-label="Range slider"
-      onPointerDown={handlePointerDown}
-      onPointerMove={handlePointerMove}
-      onPointerUp={handlePointerUp}
-      onPointerCancel={handlePointerUp}
-      style={{ height }}
-      className={cn(
-        "relative flex w-full touch-none items-center overflow-hidden rounded-full bg-[var(--miuix-slider-bg)] select-none",
-        disabled ? "opacity-50 cursor-not-allowed" : "cursor-pointer",
-        className,
-      )}
-    >
-      <div
-        className="absolute top-0 bottom-0 rounded-full"
-        style={{
-          left: `calc(${startRatio} * (100% - ${height}px))`,
-          width: `calc((${endRatio} - ${startRatio}) * (100% - ${height}px) + ${height}px)`,
-          backgroundColor: disabled
-            ? "var(--miuix-disabled-primary-slider)"
-            : "var(--miuix-primary)",
-        }}
-      />
-
-      {showKeyPoints &&
-        keyPoints?.map((kp) => {
-          const kpRatio = Math.max(0, Math.min(1, (kp - min) / span));
-          const isSelected = kpRatio >= startRatio - 1e-6 && kpRatio <= endRatio + 1e-6;
-          return (
-            <span
-              key={kp}
-              aria-hidden="true"
-              style={{
-                left: `calc(${thumbRadius}px + ${kpRatio} * (100% - ${height}px))`,
-                width: keyPointSize,
-                height: keyPointSize,
-                backgroundColor: isSelected
-                  ? "var(--miuix-slider-key-point-fg)"
-                  : "var(--miuix-slider-key-point)",
-              }}
-              className="pointer-events-none absolute top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full"
-            />
-          );
-        })}
-
-      <span
-        aria-hidden="true"
-        style={{
-          left: `calc(${thumbRadius}px + ${startRatio} * (100% - ${height}px))`,
-          width: thumbSize,
-          height: thumbSize,
-          transform: `translate(-50%, -50%) scale(${activeThumb === 0 ? 1.127 : 1})`,
-          transition: "transform 150ms cubic-bezier(0.22, 1, 0.36, 1)",
-        }}
-        className="pointer-events-none absolute top-1/2 rounded-full bg-white shadow-[0_1px_4px_rgba(0,0,0,0.18)]"
-      />
-      <span
-        aria-hidden="true"
-        style={{
-          left: `calc(${thumbRadius}px + ${endRatio} * (100% - ${height}px))`,
-          width: thumbSize,
-          height: thumbSize,
-          transform: `translate(-50%, -50%) scale(${activeThumb === 1 ? 1.127 : 1})`,
-          transition: "transform 150ms cubic-bezier(0.22, 1, 0.36, 1)",
-        }}
-        className="pointer-events-none absolute top-1/2 rounded-full bg-white shadow-[0_1px_4px_rgba(0,0,0,0.18)]"
-      />
-    </div>
-  );
+function Knob({
+  pressed,
+  style,
+  ...props
+}: React.HTMLAttributes<HTMLSpanElement> & { pressed: boolean }) {
+  const scale = useFolmeSpring(pressed ? 1.127 : 1, { damping: 0.6, stiffness: 987, precision: 0.001 });
+  return <span {...props} style={{ ...style, transform: `scale(${scale})` }} />;
 }

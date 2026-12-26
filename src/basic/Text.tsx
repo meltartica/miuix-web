@@ -1,4 +1,5 @@
 import React from "react";
+import { useMiuixTheme } from "../theme/MiuixTheme";
 import { cn } from "../utils/cn";
 
 export interface TextStyleConfig {
@@ -77,9 +78,10 @@ export function Text({
   onTextLayout,
   className,
 }: TextProps) {
-  const baseStyle: TextStyleConfig = style ?? MiuixTextStyles[variant];
-  const isSingleLineEllipsis = overflow === "ellipsis" && maxLines === 1;
-  const isMultiLineClamp = overflow === "ellipsis" && typeof maxLines === "number" && maxLines > 1;
+  const { textStyles } = useMiuixTheme();
+  const baseStyle: TextStyleConfig = style ?? textStyles[variant] ?? MiuixTextStyles[variant];
+  const isSingleLineEllipsis = maxLines === 1;
+  const isMultiLineClamp = typeof maxLines === "number" && maxLines > 1;
 
   const computedStyle: React.CSSProperties = {
     color: color ?? baseStyle.color,
@@ -108,8 +110,10 @@ export function Text({
       ref={onTextLayout as React.Ref<never>}
       style={computedStyle}
       className={cn(
-        "block",
-        isSingleLineEllipsis && "truncate",
+        "miuix-text",
+        variant === "paragraph" && lineHeight == null && baseStyle.lineHeight === 1.2 && "miuix-paragraph",
+        Component !== "span" && "block",
+        isSingleLineEllipsis && (overflow === "ellipsis" ? "truncate" : "overflow-hidden whitespace-nowrap"),
         overflow === "clip" && !softWrap && "overflow-hidden",
         className,
       )}
