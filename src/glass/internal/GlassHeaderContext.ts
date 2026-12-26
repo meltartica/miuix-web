@@ -1,5 +1,5 @@
 import { createContext, useContext } from "react";
-import type { EdgeStrokeBoxProps } from "../../material/EdgeStroke";
+import type { EdgeStroke } from "../../material/EdgeStroke";
 import type { GlassMaterialSpec } from "../../material/GlassMaterials";
 import type { GlassShadow } from "../../material/GlassShadow";
 import type { GlassStyle } from "../../material/GlassStyle";
@@ -22,7 +22,7 @@ export interface GlassHeaderContextValue {
   size: number;
   cornerRadius: number;
   fill: string;
-  stroke?: EdgeStrokeBoxProps | null;
+  stroke?: EdgeStroke | null;
   shadow?: GlassShadow | null;
   onButtonBackdropConsumerChange?: ((delta: number) => void) | null;
 }

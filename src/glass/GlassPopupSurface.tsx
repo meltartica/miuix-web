@@ -41,6 +41,8 @@ export function GlassPopupSurface({
 }: GlassPopupSurfaceProps) {
   return (
     <GlassSurface
+      dataAttr="popup"
+      cornerRadius={cornerRadius}
       {...props}
       style={{
         borderRadius: cornerRadius,

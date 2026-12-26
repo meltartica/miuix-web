@@ -14,12 +14,17 @@ export interface GlassDialogSurfaceProps extends GlassSurfaceProps {
  */
 export function GlassDialogSurface({
   cornerRadius = DialogDefaults.CornerRadius,
+  shadow = null,
   style,
   ...props
 }: GlassDialogSurfaceProps) {
   return (
     <GlassSurface
+      dataAttr="dialog"
+      shadow={shadow}
+      containerColor={GlassDialogDefaults.containerColor()}
       {...props}
+      cornerRadius={cornerRadius}
       style={{
         borderRadius: cornerRadius,
         ...style,

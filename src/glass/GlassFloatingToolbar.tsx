@@ -1,4 +1,11 @@
 import React, { type CSSProperties } from "react";
+import {
+  GlassShadowsCss,
+  resolveGlassEdgeStroke,
+  resolveGlassMaterialStyle,
+  scaleGlassShadow,
+  type GlassMaterialVariant,
+} from "../material/GlassMaterials";
 import { useMiuixTheme } from "../theme/MiuixTheme";
 import { cn } from "../utils/cn";
 
@@ -6,11 +13,8 @@ export const GlassFloatingToolbarDefaults = {
   CornerRadius: 50,
   OutSidePadding: "8px 12px",
   fill: () => "var(--miuix-surface-container)",
-  stroke: (isDark = true) =>
-    isDark
-      ? "inset 0 0 0 0.8px rgba(255, 255, 255, 0.07), inset 0.5px 0.5px 0.5px rgba(255, 255, 255, 0.14), inset -0.5px -0.5px 0.5px rgba(255, 255, 255, 0.06)"
-      : "inset 0 0 0 0.8px rgba(255, 255, 255, 0.45), inset 0.5px 0.5px 0.5px rgba(255, 255, 255, 0.75), inset -0.5px -0.5px 0.5px rgba(255, 255, 255, 0.35)",
-  shadow: () => "0 2px 32px rgba(0, 0, 0, 0.05)",
+  stroke: (isDark = true, alpha = 1) => resolveGlassEdgeStroke("middle", isDark, alpha),
+  shadow: () => GlassShadowsCss.Regular,
 };
 
 export interface GlassFloatingToolbarProps {
@@ -18,6 +22,7 @@ export interface GlassFloatingToolbarProps {
   cornerRadius?: number;
   outSidePadding?: string;
   surfaceAlpha?: number;
+  material?: GlassMaterialVariant;
   fill?: string;
   stroke?: string | null;
   shadow?: string | null;
@@ -31,6 +36,7 @@ export function GlassFloatingToolbar({
   cornerRadius = GlassFloatingToolbarDefaults.CornerRadius,
   outSidePadding = GlassFloatingToolbarDefaults.OutSidePadding,
   surfaceAlpha = 1,
+  material,
   fill,
   stroke,
   shadow,
@@ -38,27 +44,44 @@ export function GlassFloatingToolbar({
   className,
   style,
 }: GlassFloatingToolbarProps) {
-  const { resolvedDark } = useMiuixTheme();
+  const { resolvedDark, isDynamicColor } = useMiuixTheme();
+  const mat = resolveGlassMaterialStyle(material, {
+    resolvedDark,
+    isDynamicColor,
+    alpha: surfaceAlpha,
+    defaultPreset: "puredThin",
+  });
   const resolvedStroke =
-    stroke === null ? undefined : (stroke ?? GlassFloatingToolbarDefaults.stroke(resolvedDark));
+    stroke === null
+      ? undefined
+      : (stroke ?? GlassFloatingToolbarDefaults.stroke(resolvedDark, surfaceAlpha));
   const resolvedShadow =
-    shadow === null ? undefined : (shadow ?? GlassFloatingToolbarDefaults.shadow());
-  const combinedShadow = [resolvedStroke, resolvedShadow].filter(Boolean).join(", ");
+    shadow === null
+      ? undefined
+      : scaleGlassShadow(shadow ?? GlassFloatingToolbarDefaults.shadow(), surfaceAlpha);
+  const combinedShadow = [resolvedStroke !== "none" ? resolvedStroke : undefined, resolvedShadow]
+    .filter(Boolean)
+    .join(", ");
 
   return (
     <div style={{ padding: outSidePadding }} className="pointer-events-none">
       <div
-        style={{
-          borderRadius: cornerRadius,
-          opacity: surfaceAlpha < 1 ? surfaceAlpha : undefined,
-          backgroundColor: fill ?? "var(--miuix-glass-toolbar-bg, var(--miuix-glass-thin-bg))",
-          backdropFilter: "blur(16px) saturate(160%)",
-          WebkitBackdropFilter: "blur(16px) saturate(160%)",
-          ...(combinedShadow ? { boxShadow: combinedShadow } : { boxShadow: "none" }),
-          ...style,
-        }}
+        data-miuix-glass-blur="true"
+        data-miuix-glass-toolbar="true"
+        onClick={(e) => e.stopPropagation()}
+        style={
+          {
+            borderRadius: cornerRadius,
+            backgroundColor: mat.backgroundColor,
+            backdropFilter: mat.backdropFilter,
+            WebkitBackdropFilter: mat.backdropFilter,
+            boxShadow: combinedShadow || "none",
+            ...(fill ? { "--miuix-glass-toolbar-fallback": fill } : {}),
+            ...style,
+          } as CSSProperties
+        }
         className={cn(
-          "pointer-events-auto miuix-glass inline-flex items-center gap-2 p-2",
+          "pointer-events-auto inline-flex items-center gap-2 p-2",
           orientation === "vertical" ? "flex-col" : "flex-row",
           className,
         )}

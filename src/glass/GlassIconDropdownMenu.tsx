@@ -1,4 +1,4 @@
 export {
   GlassIconDropdownMenu,
-  type GlassDropdownPopupProps as GlassIconDropdownMenuProps,
+  type GlassIconDropdownMenuProps,
 } from "./GlassDropdownPopup";

@@ -15,12 +15,17 @@ export interface GlassBottomSheetSurfaceProps extends GlassSurfaceProps {
  */
 export function GlassBottomSheetSurface({
   cornerRadius = BottomSheetDefaults.cornerRadius,
+  shadow = null,
   style,
   ...props
 }: GlassBottomSheetSurfaceProps) {
   return (
     <GlassSurface
+      dataAttr="sheet"
+      shadow={shadow}
+      containerColor={GlassBottomSheetDefaults.containerColor()}
       {...props}
+      cornerRadius={cornerRadius}
       style={{
         borderTopLeftRadius: cornerRadius,
         borderTopRightRadius: cornerRadius,

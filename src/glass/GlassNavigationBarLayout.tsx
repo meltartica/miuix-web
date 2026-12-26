@@ -1,6 +1,7 @@
-import React from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useFolmeSpring } from "../anim/folmeSpring";
 import { cn } from "../utils/cn";
-import { GlassNavigationBarDefaults } from "./GlassNavigationBar";
+import { GlassMotion } from "./GlassMotion";
 
 export interface GlassNavigationBarLayoutProps {
   /** Space in px between the navigation capsule and trailing action. */
@@ -13,23 +14,83 @@ export interface GlassNavigationBarLayoutProps {
 }
 
 /**
- * Lays out a glass navigation capsule and an independent trailing action
- * (mirrors `GlassNavigationBarLayout.kt`).
+ * Lays out a glass navigation capsule and an independent trailing action with
+ * animated width, spacing, scale, and opacity (mirrors `GlassNavigationBarLayout.kt`).
  */
 export function GlassNavigationBarLayout({
-  spacing = GlassNavigationBarDefaults.ActionSpacing,
+  spacing = 12,
   trailingAction,
   className,
   style,
   children,
 }: GlassNavigationBarLayoutProps) {
+  const retainedActionRef = useRef<React.ReactNode>(trailingAction);
+  if (trailingAction != null) {
+    retainedActionRef.current = trailingAction;
+  }
+
+  const progress = useFolmeSpring(
+    trailingAction != null ? 1 : 0,
+    GlassMotion.navShowHide(),
+  );
+  const fraction = Math.max(0, Math.min(1, progress));
+  const showRetained = trailingAction != null || fraction > 0.005;
+
+  useEffect(() => {
+    if (trailingAction == null && fraction <= 0.005) {
+      retainedActionRef.current = null;
+    }
+  }, [trailingAction, fraction]);
+
+  const presentedAction = trailingAction ?? (showRetained ? retainedActionRef.current : null);
+  const actionSlotRef = useRef<HTMLDivElement>(null);
+  const [measuredWidth, setMeasuredWidth] = useState<number>(54);
+
+  useLayoutEffect(() => {
+    const el = actionSlotRef.current;
+    if (!el) return;
+    const measure = () => {
+      if (el.offsetWidth > 0) setMeasuredWidth(el.offsetWidth);
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [presentedAction]);
+
   return (
     <div
-      className={cn("inline-flex items-center justify-center", className)}
-      style={{ gap: spacing, ...style }}
+      className={cn("flex w-full items-center justify-center", className)}
+      style={style}
     >
       <div className="min-w-0 flex-1">{children}</div>
-      {trailingAction != null ? <div className="shrink-0">{trailingAction}</div> : null}
+      {presentedAction != null ? (
+        <div
+          aria-hidden={trailingAction == null ? true : undefined}
+          style={{
+            width: measuredWidth * fraction,
+            marginInlineStart: spacing * fraction,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            overflow: "visible",
+            pointerEvents: trailingAction != null ? "auto" : "none",
+          }}
+          className="shrink-0"
+        >
+          <div
+            ref={actionSlotRef}
+            style={{
+              transform: `scale(${fraction})`,
+              opacity: fraction,
+              transformOrigin: "center center",
+            }}
+          >
+            {presentedAction}
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

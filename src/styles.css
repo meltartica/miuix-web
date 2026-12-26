@@ -3,6 +3,8 @@
 @custom-variant dark (&:where(.dark, .dark *, [data-miuix-theme="dark"], [data-miuix-theme="dark"] *));
 @source ".";
 
+/* Calibrated against the Compose web samples. Browser rasterization makes
+   the same MiSans regular and medium axes appear heavier than Skia's. */
 @font-face {
   font-family: "MiSans Latin";
   src: url("./fonts/misans_latin.woff2") format("woff2");
@@ -18,7 +20,7 @@
   font-weight: 400;
   font-style: normal;
   font-display: swap;
-  font-variation-settings: "wght" 330;
+  font-variation-settings: "wght" 300;
 }
 
 @font-face {
@@ -27,7 +29,7 @@
   font-weight: 500;
   font-style: normal;
   font-display: swap;
-  font-variation-settings: "wght" 430;
+  font-variation-settings: "wght" 370;
 }
 
 @font-face {
@@ -46,6 +48,15 @@
   font-style: normal;
   font-display: swap;
   font-variation-settings: "wght" 660;
+}
+
+@font-face {
+  font-family: "MiSans Latin";
+  src: url("./fonts/misans_latin.woff2") format("woff2");
+  font-weight: 800 900;
+  font-style: normal;
+  font-display: swap;
+  font-variation-settings: "wght" 700;
 }
 
 :root {
@@ -110,8 +121,8 @@
   --miuix-slider-bg: rgba(0, 0, 0, 0.06);
 
   --miuix-glass-bg: rgba(255, 255, 255, 0.62);
-  --miuix-glass-thin-bg: rgba(255, 255, 255, 0.54);
-  --miuix-glass-toolbar-bg: rgba(255, 255, 255, 0.72);
+  --miuix-glass-thin-bg: rgba(255, 255, 255, 0.46);
+  --miuix-glass-toolbar-bg: rgba(255, 255, 255, 0.56);
   --miuix-glass-border: rgba(255, 255, 255, 0.72);
   --miuix-glass-shadow: 0 8px 28px rgba(0, 0, 0, 0.08);
   color-scheme: light;
@@ -179,17 +190,31 @@
   --miuix-slider-key-point-fg: #5daaff;
   --miuix-slider-bg: rgba(255, 255, 255, 0.15);
 
-  --miuix-glass-bg: rgba(20, 20, 20, 0.62);
-  --miuix-glass-thin-bg: rgba(28, 28, 28, 0.85);
-  --miuix-glass-toolbar-bg: rgba(34, 34, 36, 0.74);
+  --miuix-glass-bg: rgba(48, 48, 50, 0.48);
+  --miuix-glass-thin-bg: rgba(58, 58, 58, 0.42);
+  --miuix-glass-toolbar-bg: rgba(58, 58, 58, 0.44);
   --miuix-glass-border: rgba(255, 255, 255, 0.1);
   --miuix-glass-shadow: 0 10px 34px rgba(0, 0, 0, 0.55);
   color-scheme: dark;
 }
 
+.miuix-text {
+  /* Single-line MiSans metrics, rounded once per line as in Compose. */
+  line-height: normal;
+  line-height: round(nearest, 1.326em, 1px);
+}
+
+.miuix-paragraph {
+  /* Keep the outer font extents while using 1.2em between baselines. */
+  padding-block: calc((round(nearest, 1.326em, 1px) - 1lh) / 2);
+}
+
 .miuix-root {
   background-color: var(--miuix-surface);
   color: var(--miuix-on-surface);
+}
+
+.miuix-root, .miuix-portal {
   font-family:
     "MiSans Latin", "MiSans", "PingFang SC", "HarmonyOS Sans SC", "Inter", ui-sans-serif, system-ui,
     -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -208,6 +233,53 @@ html:has(.miuix-root) body,
 html:has(.miuix-root)::-webkit-scrollbar,
 [data-miuix-scroll-container="true"]::-webkit-scrollbar {
   display: none;
+}
+
+/* MiuixIndication.kt adds the hover, press and keyboard focus strengths. */
+@property --miuix-toggle-press {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --miuix-toggle-hover {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+.miuix-toggle-feedback {
+  --toggle-press: 0.07843;
+  --toggle-hover: 0.08;
+  --toggle-focus: 0.08;
+  --toggle-focused: 0;
+  --toggle-ink: rgb(from var(--miuix-on-background) r g b /
+    calc(var(--miuix-toggle-press) + var(--miuix-toggle-hover) + var(--toggle-focused)));
+  background-image: linear-gradient(var(--toggle-ink), var(--toggle-ink));
+  transition: --miuix-toggle-press 300ms ease-out, --miuix-toggle-hover 200ms ease-out;
+}
+
+:is(.dark, [data-miuix-theme="dark"]) .miuix-toggle-feedback {
+  --toggle-press: 0.14118;
+  --toggle-hover: 0.06;
+  --toggle-focus: 0.12;
+}
+
+@media (hover: hover) {
+  .miuix-toggle-feedback:hover {
+    --miuix-toggle-hover: var(--toggle-hover);
+    transition-duration: 300ms, 600ms;
+  }
+}
+
+.miuix-toggle-feedback:focus-visible {
+  --toggle-focused: var(--toggle-focus);
+}
+
+.miuix-toggle-feedback:active,
+.miuix-toggle-feedback[data-toggle-held] {
+  --miuix-toggle-press: var(--toggle-press);
+  transition: --miuix-toggle-press 150ms cubic-bezier(.2,.7,.25,1), --miuix-toggle-hover 600ms ease-out;
 }
 
 .miuix-sink {
@@ -229,8 +301,8 @@ html:has(.miuix-root)::-webkit-scrollbar,
 
 .miuix-glass {
   background-color: var(--miuix-glass-bg);
-  -webkit-backdrop-filter: blur(12px) saturate(160%);
-  backdrop-filter: blur(12px) saturate(160%);
+  -webkit-backdrop-filter: blur(9px) saturate(115%);
+  backdrop-filter: blur(9px) saturate(115%);
   box-shadow: inset 0 0 0 1px var(--miuix-glass-border), var(--miuix-glass-shadow);
 }
 
@@ -317,7 +389,7 @@ html:has(.miuix-root)::-webkit-scrollbar,
     opacity: 0;
   }
   to {
-    opacity: 0.5;
+    opacity: var(--miuix-nav-dim, 0.5);
   }
 }
 
@@ -388,10 +460,62 @@ html:has(.miuix-root)::-webkit-scrollbar,
 
 @keyframes miuix-page-scrim-out {
   from {
-    opacity: 0.5;
+    opacity: var(--miuix-nav-dim, 0.5);
   }
   to {
     opacity: 0;
+  }
+}
+
+@keyframes miuix-page-modal {
+  from {
+    transform: translate3d(0, 100%, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes miuix-page-modal-pop {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(0, 100%, 0);
+  }
+}
+
+.miuix-transition-modal {
+  animation: miuix-page-modal 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.miuix-transition-modal-pop {
+  animation: miuix-page-modal-pop 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+[dir="rtl"] .miuix-transition-miuix {
+  animation-name: miuix-page-miuix-rtl;
+}
+
+[dir="rtl"] .miuix-transition-miuix-pop {
+  animation-name: miuix-page-miuix-pop-rtl;
+}
+
+@keyframes miuix-page-miuix-rtl {
+  from {
+    transform: translate3d(-100%, 0, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes miuix-page-miuix-pop-rtl {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-100%, 0, 0);
   }
 }
 
@@ -455,6 +579,13 @@ html:has(.miuix-root)::-webkit-scrollbar,
   backdrop-filter: none;
 }
 
+/* Keep foreground content above positioned blend layers without overriding layout utilities. */
+@layer base {
+  :where(.miuix-blur-layers, .miuix-blur-layers > *) {
+    position: relative;
+  }
+}
+
 .miuix-no-blur .miuix-glass,
 .miuix-no-blur [data-miuix-glass-blur="true"] {
   -webkit-backdrop-filter: none !important;
@@ -467,7 +598,7 @@ html:has(.miuix-root)::-webkit-scrollbar,
 }
 
 .miuix-no-blur [data-miuix-glass-button="true"] {
-  background-color: var(--miuix-surface-container-high) !important;
+  background-color: var(--miuix-glass-btn-fallback, var(--miuix-surface-container-high)) !important;
 }
 
 .miuix-no-blur [data-miuix-glass-fab="true"] {
@@ -476,7 +607,31 @@ html:has(.miuix-root)::-webkit-scrollbar,
 }
 
 .miuix-no-blur [data-miuix-glass-dialog="true"] {
-  background-color: var(--miuix-background) !important;
+  background-color: var(--miuix-glass-dialog-fallback, var(--miuix-background)) !important;
+}
+
+.miuix-no-blur [data-miuix-glass-sheet="true"] {
+  background-color: var(--miuix-glass-sheet-fallback, var(--miuix-surface-container)) !important;
+}
+
+.miuix-no-blur [data-miuix-glass-toolbar="true"] {
+  background-color: var(--miuix-glass-toolbar-fallback, var(--miuix-surface-container)) !important;
+}
+
+.miuix-no-blur [data-miuix-glass-navbar="true"],
+.miuix-no-blur [data-miuix-glass-popup="true"],
+.miuix-no-blur [data-miuix-glass-rail="true"] {
+  background-color: var(--miuix-surface-container) !important;
+}
+
+.miuix-no-blur [data-miuix-glass-sheet-scrim="true"] {
+  background: linear-gradient(
+    to bottom,
+    var(--miuix-background) 0%,
+    var(--miuix-background) 60%,
+    color-mix(in srgb, var(--miuix-background) 85%, transparent) 80%,
+    transparent 100%
+  ) !important;
 }
 
 /* Upstream TopAppBarFixedFadeBrush: solid 90% above fadeStart (height - 46px), then quintic fade across 46px */
@@ -497,4 +652,46 @@ html:has(.miuix-root)::-webkit-scrollbar,
 .miuix-no-blur *::after {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
+}
+
+@keyframes miuix-anim-scale-in {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.miuix-anim-scale-in {
+  animation: miuix-anim-scale-in 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+input[type="search"]::-webkit-search-decoration,
+input[type="search"]::-webkit-search-cancel-button,
+input[type="search"]::-webkit-search-results-button,
+input[type="search"]::-webkit-search-results-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+}
+.miuix-color-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 26px;
+  height: 26px;
+}
+.miuix-color-range::-moz-range-thumb {
+  width: 26px;
+  height: 26px;
+  border: none;
 }

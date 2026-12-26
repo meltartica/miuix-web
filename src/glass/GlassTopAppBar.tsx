@@ -1,6 +1,47 @@
-import React, { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import React, { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { TopAppBar, type TopAppBarProps } from "../basic/TopAppBar";
+import {
+  GlassShadowsCss,
+  resolveGlassEdgeStroke,
+  type GlassMaterialVariant,
+} from "../material/GlassMaterials";
+import { useMiuixTheme } from "../theme/MiuixTheme";
 import { cn } from "../utils/cn";
+import { GlassMotion } from "./GlassMotion";
+
+function useLinearTween(target: number, durationMs: number): number {
+  const [value, setValue] = useState(target);
+  const valRef = useRef(target);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const startVal = valRef.current;
+    if (Math.abs(startVal - target) < 0.0001) {
+      valRef.current = target;
+      setValue(target);
+      return;
+    }
+    if (durationMs <= 0) {
+      valRef.current = target;
+      setValue(target);
+      return;
+    }
+    let startTime: number | null = null;
+    let rafId = 0;
+    const tick = (now: number) => {
+      if (startTime === null) startTime = now;
+      const t = Math.min(1, (now - startTime) / durationMs);
+      const next = startVal + (target - startVal) * t;
+      valRef.current = next;
+      setValue(next);
+      if (t < 1) rafId = requestAnimationFrame(tick);
+    };
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, [target, durationMs]);
+
+  return value;
+}
 
 export interface GlassTopAppBarButtonContextValue {
   isScrolled: boolean;
@@ -8,12 +49,13 @@ export interface GlassTopAppBarButtonContextValue {
   alpha: number;
   size: number;
   shape?: number;
+  material?: GlassMaterialVariant;
   fill?: string;
   stroke?: string | null;
   shadow?: string | null;
 }
 
-const GlassTopAppBarButtonContext = createContext<GlassTopAppBarButtonContextValue | null>(null);
+export const GlassTopAppBarButtonContext = createContext<GlassTopAppBarButtonContextValue | null>(null);
 
 export function useGlassTopAppBarButtonState(): GlassTopAppBarButtonContextValue | null {
   return useContext(GlassTopAppBarButtonContext);
@@ -30,16 +72,17 @@ export const GlassTopAppBarDefaults = {
   PressedContentAlpha: 0.6,
   BandOverhang: 10,
   buttonFill: () => "var(--miuix-surface-container-high)",
-  buttonStroke: () =>
-    "inset 0 0 0 0.75px rgba(255, 255, 255, 0.08), inset 0.5px 0.5px 0.5px rgba(255, 255, 255, 0.06)",
-  buttonShadow: () => "0 2px 32px rgba(0, 0, 0, 0.05)",
-  buttonPressedOverlay: () => "rgba(0, 0, 0, 0.1)",
+  buttonStroke: (isDark = true, alpha = 1) => resolveGlassEdgeStroke("small", isDark, alpha),
+  buttonShadow: () => GlassShadowsCss.Regular,
+  buttonPressedOverlay: (isDark = false) =>
+    isDark ? "rgba(255, 255, 255, 0.14)" : "rgba(0, 0, 0, 0.10)",
 };
 
 export interface GlassTopAppBarProps extends TopAppBarProps {
   isContentScrolled?: boolean;
   expandable?: boolean;
   bandOverhang?: number;
+  material?: GlassMaterialVariant;
   alpha?: number;
   buttonSize?: number;
   buttonShape?: number;
@@ -54,21 +97,24 @@ export function GlassTopAppBar({
   className,
   horizontalPadding = GlassTopAppBarDefaults.HorizontalPadding,
   titleBlurRadius = GlassTopAppBarDefaults.TitleBlurRadius,
+  progressiveBlur = false,
   isContentScrolled,
   expandable = true,
-  bandOverhang: _bandOverhang,
+  bandOverhang = GlassTopAppBarDefaults.BandOverhang,
+  material,
   alpha = 1,
   buttonSize = GlassTopAppBarDefaults.ButtonSize,
   buttonShape,
   fill,
   stroke,
   buttonShadow,
-  titleAlpha: _titleAlpha,
+  titleAlpha,
   bottomContent,
   ...props
 }: GlassTopAppBarProps) {
+  const { resolvedDark } = useMiuixTheme();
   const [scrollY, setScrollY] = useState(0);
-  const wrapRef = React.useRef<HTMLDivElement>(null);
+  const wrapRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -83,46 +129,42 @@ export function GlassTopAppBar({
   }, []);
 
   const scrolled = isContentScrolled ?? scrollY > 1;
-  const progress = !expandable
-    ? 1
-    : Math.min(
-        1,
-        Math.max(0, (scrollY - GlassTopAppBarDefaults.RampStart) / GlassTopAppBarDefaults.RampDistance),
-      );
-  const effectiveScrolled = isContentScrolled ?? (!expandable || scrolled);
+  const materialProgress = useLinearTween(scrolled ? 1 : 0, GlassMotion.topBarButtonFloatMs);
 
-  const bar = (
+  const resolvedStroke =
+    stroke !== undefined ? stroke : resolveGlassEdgeStroke("small", resolvedDark, alpha);
+  const resolvedShadow =
+    buttonShadow !== undefined ? buttonShadow : GlassShadowsCss.Regular;
+
+  return (
     <div ref={wrapRef} className="contents">
       <GlassTopAppBarButtonContext.Provider
         value={{
-          isScrolled: effectiveScrolled,
-          progress: effectiveScrolled ? Math.max(progress, 1) : 0,
+          isScrolled: scrolled,
+          progress: materialProgress,
           alpha,
           size: buttonSize,
           shape: buttonShape,
+          material,
           fill,
-          stroke,
-          shadow: buttonShadow,
+          stroke: resolvedStroke,
+          shadow: resolvedShadow,
         }}
       >
         <TopAppBar
           color="transparent"
           expandable={expandable}
+          progressiveBlur={progressiveBlur}
+          isContentScrolled={scrolled}
+          bandOverhang={bandOverhang}
+          titleAlpha={titleAlpha}
           horizontalPadding={horizontalPadding}
           titleBlurRadius={titleBlurRadius}
+          bottomContent={bottomContent}
           className={cn(className)}
           {...props}
         />
       </GlassTopAppBarButtonContext.Provider>
     </div>
-  );
-
-  return bottomContent ? (
-    <div>
-      {bar}
-      {bottomContent}
-    </div>
-  ) : (
-    bar
   );
 }

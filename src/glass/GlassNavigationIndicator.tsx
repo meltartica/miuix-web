@@ -1,6 +1,8 @@
 import React from "react";
+import { useFolmeSpring } from "../anim/folmeSpring";
+import { useMiuixTheme } from "../theme/MiuixTheme";
 import { cn } from "../utils/cn";
-import { GlassNavigationBarDefaults } from "./GlassNavigationBar";
+import { GlassMotion } from "./GlassMotion";
 import { glassPressScale } from "./GlassPress";
 
 export interface GlassNavigationIndicatorProps {
@@ -19,22 +21,37 @@ export interface GlassNavigationIndicatorProps {
  */
 export function GlassNavigationIndicator({
   pressed = false,
-  height = GlassNavigationBarDefaults.Height - GlassNavigationBarDefaults.IndicatorPaddingVertical * 2,
-  color = "var(--miuix-nav-indicator)",
-  pressedColor = "var(--miuix-nav-indicator-pressed, var(--miuix-nav-indicator))",
+  height = 48,
+  color,
+  pressedColor,
   scaleOnPress = true,
   className,
   style,
 }: GlassNavigationIndicatorProps) {
-  const scale = pressed && scaleOnPress ? glassPressScale(height) : 1;
+  const { resolvedDark, isDynamicColor } = useMiuixTheme();
+  const scale = useFolmeSpring(
+    pressed && scaleOnPress ? glassPressScale(height) : 1,
+    pressed ? GlassMotion.pressDown() : GlassMotion.pressUp(),
+  );
+
+  const defaultColor = isDynamicColor
+    ? `color-mix(in srgb, var(--miuix-primary) ${resolvedDark ? "12%" : "6%"}, transparent)`
+    : resolvedDark
+      ? "rgba(255, 255, 255, 0.12)"
+      : "rgba(0, 0, 0, 0.06)";
+  const defaultPressedColor = isDynamicColor
+    ? `color-mix(in srgb, var(--miuix-primary) ${resolvedDark ? "26%" : "16%"}, transparent)`
+    : resolvedDark
+      ? "rgba(255, 255, 255, 0.26)"
+      : "rgba(0, 0, 0, 0.16)";
 
   return (
     <div
       aria-hidden="true"
-      className={cn("rounded-full transition-transform duration-150", className)}
+      className={cn("rounded-full transition-colors duration-200", className)}
       style={{
-        backgroundColor: pressed ? pressedColor : color,
-        transform: scale !== 1 ? `scale(${scale})` : undefined,
+        backgroundColor: pressed ? (pressedColor ?? defaultPressedColor) : (color ?? defaultColor),
+        transform: scale !== 1 ? `scale(${scale.toFixed(4)})` : undefined,
         ...style,
       }}
     />

@@ -1,4 +1,11 @@
-import React from "react";
+import React, { useEffect, useRef, useState } from "react";
+import {
+  GlassShadowsCss,
+  resolveGlassEdgeStroke,
+  resolveGlassMaterialStyle,
+  scaleGlassShadow,
+  type GlassMaterialVariant,
+} from "../material/GlassMaterials";
 import { useMiuixTheme } from "../theme/MiuixTheme";
 import { cn } from "../utils/cn";
 import { GlassTopAppBarDefaults, useGlassTopAppBarButtonState } from "./GlassTopAppBar";
@@ -8,8 +15,10 @@ export interface GlassIconButtonProps extends React.ButtonHTMLAttributes<HTMLBut
   surfaceAlpha?: number;
   shape?: number;
   fill?: string;
+  material?: GlassMaterialVariant;
   stroke?: string | null;
   shadow?: string | null;
+  inheritTopBarMaterial?: boolean;
 }
 
 export function GlassIconButton({
@@ -17,78 +26,149 @@ export function GlassIconButton({
   surfaceAlpha = 1,
   shape,
   fill,
+  material,
   stroke,
   shadow,
+  inheritTopBarMaterial = true,
   disabled = false,
   className,
   children,
   style,
   type = "button",
+  onPointerDown,
+  onPointerUp,
+  onPointerCancel,
+  onPointerLeave,
   ...rest
 }: GlassIconButtonProps) {
-  const { resolvedDark } = useMiuixTheme();
+  const { resolvedDark, isDynamicColor } = useMiuixTheme();
   const topBarState = useGlassTopAppBarButtonState();
-  const hideGlass = topBarState !== null && !topBarState.isScrolled;
+  const [pressed, setPressed] = useState(false);
+  const releaseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const resolvedSize = size ?? topBarState?.size ?? GlassTopAppBarDefaults.ButtonSize;
-  const resolvedRadius = shape ?? topBarState?.shape ?? resolvedSize / 2;
-  const resolvedAlpha = surfaceAlpha * (topBarState?.alpha ?? 1);
-  const resolvedFill =
-    fill ??
-    topBarState?.fill ??
-    (resolvedDark ? "rgba(22, 22, 22, 0.55)" : "rgba(255, 255, 255, 0.56)");
+  useEffect(() => {
+    return () => {
+      if (releaseTimerRef.current) clearTimeout(releaseTimerRef.current);
+    };
+  }, []);
+
+  const inheritedState = inheritTopBarMaterial ? topBarState : null;
+  const pillProgress = inheritedState ? Math.max(0, Math.min(1, inheritedState.progress)) : 1;
+  const showPill = pillProgress > 0.001 && surfaceAlpha > 0;
+
+  const resolvedSize = size ?? inheritedState?.size ?? GlassTopAppBarDefaults.ButtonSize;
+  const resolvedRadius = shape ?? inheritedState?.shape ?? resolvedSize / 2;
+  const resolvedAlpha = surfaceAlpha * (inheritedState?.alpha ?? 1);
+  const effectiveAlpha = resolvedAlpha * pillProgress;
+  const resolvedMaterial = material ?? inheritedState?.material;
+  const mat = resolveGlassMaterialStyle(resolvedMaterial, {
+    resolvedDark,
+    isDynamicColor,
+    alpha: effectiveAlpha,
+    defaultPreset: "puredThin",
+  });
   const resolvedStroke =
     stroke !== undefined
       ? stroke
-      : topBarState?.stroke !== undefined
-        ? topBarState.stroke
-        : GlassTopAppBarDefaults.buttonStroke();
-  const resolvedShadow =
+      : inheritedState?.stroke !== undefined && surfaceAlpha === 1
+        ? inheritedState.stroke
+        : resolveGlassEdgeStroke("small", resolvedDark, effectiveAlpha);
+  const resolvedShadowBase =
     shadow !== undefined
       ? shadow
-      : topBarState?.shadow !== undefined
-        ? topBarState.shadow
-        : GlassTopAppBarDefaults.buttonShadow();
+      : inheritedState?.shadow !== undefined
+        ? inheritedState.shadow
+        : GlassShadowsCss.Regular;
+  const resolvedShadow = scaleGlassShadow(resolvedShadowBase, effectiveAlpha);
+  const combinedShadow = [
+    resolvedStroke && resolvedStroke !== "none" ? resolvedStroke : undefined,
+    resolvedShadow,
+  ]
+    .filter(Boolean)
+    .join(", ");
 
-  const combinedShadow = [resolvedStroke, resolvedShadow].filter(Boolean).join(", ");
+  const pressTint = resolvedDark ? "rgba(255, 255, 255, 0.14)" : "rgba(0, 0, 0, 0.10)";
+
+  const handlePressStart: React.PointerEventHandler<HTMLButtonElement> = (e) => {
+    if (!disabled) {
+      if (releaseTimerRef.current) {
+        clearTimeout(releaseTimerRef.current);
+        releaseTimerRef.current = null;
+      }
+      setPressed(true);
+    }
+    onPointerDown?.(e);
+  };
+
+  const handlePressEnd = () => {
+    if (releaseTimerRef.current) clearTimeout(releaseTimerRef.current);
+    releaseTimerRef.current = setTimeout(() => {
+      releaseTimerRef.current = null;
+      setPressed(false);
+    }, 200);
+  };
 
   return (
     <button
       type={type}
       disabled={disabled}
-      data-miuix-glass-blur={hideGlass ? undefined : "true"}
-      data-miuix-glass-button={hideGlass ? undefined : "true"}
+      onPointerDown={handlePressStart}
+      onPointerUp={(e) => {
+        handlePressEnd();
+        onPointerUp?.(e);
+      }}
+      onPointerCancel={(e) => {
+        handlePressEnd();
+        onPointerCancel?.(e);
+      }}
+      onPointerLeave={(e) => {
+        handlePressEnd();
+        onPointerLeave?.(e);
+      }}
       style={{
         width: resolvedSize,
         height: resolvedSize,
         borderRadius: resolvedRadius,
-        opacity: resolvedAlpha < 1 ? resolvedAlpha : undefined,
-        ...(hideGlass
-          ? {
-              backgroundColor: "transparent",
-              border: "none",
-              boxShadow: "none",
-              backdropFilter: "none",
-              WebkitBackdropFilter: "none",
-            }
-          : {
-              backgroundColor: resolvedFill,
-              boxShadow: combinedShadow || "none",
-              backdropFilter: "blur(10px) saturate(160%)",
-              WebkitBackdropFilter: "blur(10px) saturate(160%)",
-            }),
         ...style,
       }}
       className={cn(
-        "miuix-sink inline-flex shrink-0 items-center justify-center rounded-full text-[var(--miuix-on-surface)] transition-[background-color,box-shadow,opacity] duration-200",
-        disabled
-          ? "opacity-45 cursor-not-allowed"
-          : "cursor-pointer active:opacity-60 active:bg-black/10 dark:active:bg-white/[0.14]",
+        "relative inline-flex shrink-0 items-center justify-center rounded-full text-[var(--miuix-on-surface)]",
+        disabled ? "opacity-45 cursor-not-allowed" : "cursor-pointer",
         className,
       )}
       {...rest}
     >
-      {children}
+      {/* Dedicated glass underlay so children never fade and button is not a Backdrop Root. */}
+      {showPill ? (
+        <span
+          aria-hidden="true"
+          data-miuix-glass-blur="true"
+          data-miuix-glass-button="true"
+          style={
+            {
+              borderRadius: resolvedRadius,
+              backgroundColor: mat.backgroundColor,
+              boxShadow: combinedShadow || "none",
+              backdropFilter: mat.backdropFilter,
+              WebkitBackdropFilter: mat.backdropFilter,
+              ...(fill ? { "--miuix-glass-btn-fallback": fill } : {}),
+            } as React.CSSProperties
+          }
+          className="pointer-events-none absolute inset-0"
+        />
+      ) : null}
+      {/* MiuixIndication press overlay */}
+      <span
+        aria-hidden="true"
+        style={{
+          borderRadius: resolvedRadius,
+          backgroundColor: pressTint,
+          opacity: pressed && !disabled ? 1 : 0,
+          transition: pressed ? "opacity 150ms ease-out" : "opacity 300ms ease-out",
+        }}
+        className="pointer-events-none absolute inset-0"
+      />
+      <span className="relative z-10 inline-flex items-center justify-center">{children}</span>
     </button>
   );
 }

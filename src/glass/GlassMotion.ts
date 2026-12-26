@@ -19,11 +19,20 @@ export const GlassMotion = {
   secondaryPopup: (expanding: boolean): FolmeSpringConfig => ({
     damping: 0.95,
     response: expanding ? 0.35 : 0.2,
+    precision: 0.0015,
+  }),
+  secondaryPopupMask: (entering: boolean): FolmeSpringConfig => ({
+    damping: 0.95,
+    response: entering ? 0.35 : 0.2,
+    precision: (1 / 256) * 0.75,
   }),
   barExpand: (): FolmeSpringConfig => ({ damping: 1, response: 0.3 }),
   barCollapse: (): FolmeSpringConfig => ({ damping: 1, response: 0.15 }),
   barTrack: (): FolmeSpringConfig => ({ damping: 1, response: 0.6 }),
   headerBandFadeMs: 100,
+  topBarButtonFloatMs: 350,
+  navContentMs: 150,
+  navContentEasing: "cubic-bezier(0.33, 0, 0.67, 1)",
   popupEnter: (): FolmeSpringConfig => ({ damping: 0.8, response: 0.28 }),
   popupExit: (): FolmeSpringConfig => ({ damping: 0.95, response: 0.2 }),
   dialogEnter: (): FolmeSpringConfig => ({ damping: 0.95, response: 0.35 }),
@@ -40,10 +49,20 @@ export const GlassMotion = {
   transformBounds: (entering: boolean): FolmeSpringConfig => ({
     damping: 0.8,
     response: entering ? 0.4 : 0.28,
+    precision: 0.0015,
   }),
   transformCenter: (entering: boolean): FolmeSpringConfig => ({
     damping: 0.8,
     response: entering ? 0.25 : 0.4,
+    precision: 0.0015,
+  }),
+  transformIconMaterial: (entering: boolean) => ({
+    durationMs: 80,
+    delayMs: entering ? 0 : 50,
+  }),
+  transformContentMaterial: (entering: boolean) => ({
+    durationMs: 80,
+    delayMs: entering ? 50 : 0,
   }),
   arcBounds: (entering: boolean): FolmeSpringConfig => ({
     damping: 0.8,
@@ -54,6 +73,8 @@ export const GlassMotion = {
     response: entering ? 0.22 : 0.35,
   }),
   arcFadeMs: (entering: boolean): number => (entering ? 50 : 200),
+  arcBlurMs: (entering: boolean): number => (entering ? 0 : 200),
+  TRANSFORM_VISIBILITY_THRESHOLD: 0.0015,
   TRANSFORM_MATERIAL_MS: 80,
   TRANSFORM_MATERIAL_DELAY_MS: 50,
   TRANSFORM_BLUR_PX: 50,

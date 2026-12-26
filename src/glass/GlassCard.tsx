@@ -1,7 +1,9 @@
-import React, { type CSSProperties } from "react";
-import { CardDefaults, type CardColors } from "../basic/Card";
+import React, { createContext, useContext, type CSSProperties } from "react";
+import { Card, CardDefaults, type CardColors, type PressFeedbackType } from "../basic/Card";
 import { useMiuixTheme } from "../theme/MiuixTheme";
-import { cn } from "../utils/cn";
+
+/** Mirrors upstream `LocalGlassSheetOpaqueCards` for non-blurred light/dynamic sheets. */
+export const GlassSheetOpaqueCardsContext = createContext(false);
 
 export const GlassCardDefaults = {
   CornerRadius: 20,
@@ -12,18 +14,24 @@ export const GlassCardDefaults = {
    * dynamic dark -> lerp(onSurfaceContainer, secondaryContainer, .30) @ .12;
    * dynamic light -> lerp(background, secondaryContainer, .32) @ .62.
    */
-  color: (isDark = true, isDynamic = false) => {
+  color: (isDark = true, isDynamic = false, opaqueInSheet = false) => {
+    if (opaqueInSheet) return "var(--miuix-surface-container)";
     if (isDynamic) {
       return isDark
         ? "color-mix(in srgb, color-mix(in srgb, var(--miuix-on-surface-container) 70%, var(--miuix-secondary-container)) 12%, transparent)"
         : "color-mix(in srgb, color-mix(in srgb, var(--miuix-background) 68%, var(--miuix-secondary-container)) 62%, transparent)";
     }
     return isDark
-      ? "color-mix(in srgb, var(--miuix-on-surface-container) 7.84%, transparent)"
+      ? "rgba(255, 255, 255, 0.0784)"
       : "color-mix(in srgb, var(--miuix-surface-container) 54.9%, transparent)";
   },
-  colors: (overrides?: Partial<CardColors>, isDark = true, isDynamic = false): CardColors => ({
-    color: overrides?.color ?? GlassCardDefaults.color(isDark, isDynamic),
+  colors: (
+    overrides?: Partial<CardColors>,
+    isDark = true,
+    isDynamic = false,
+    opaqueInSheet = false,
+  ): CardColors => ({
+    color: overrides?.color ?? GlassCardDefaults.color(isDark, isDynamic, opaqueInSheet),
     contentColor: overrides?.contentColor ?? "var(--miuix-on-surface-container)",
   }),
 };
@@ -33,6 +41,8 @@ export interface GlassCardProps {
   cornerRadius?: number;
   insideMargin?: CSSProperties["padding"];
   colors?: CardColors;
+  pressFeedbackType?: PressFeedbackType;
+  showIndication?: boolean;
   holdDownState?: boolean;
   onClick?: () => void;
   onLongPress?: () => void;
@@ -45,37 +55,31 @@ export function GlassCard({
   cornerRadius = GlassCardDefaults.CornerRadius,
   insideMargin,
   colors,
-  className,
+  pressFeedbackType = "none",
+  holdDownState = false,
   onClick,
+  onLongPress,
+  className,
   style,
 }: GlassCardProps) {
   const { resolvedDark, isDynamicColor } = useMiuixTheme();
-  const resolved = colors ?? GlassCardDefaults.colors(undefined, resolvedDark, Boolean(isDynamicColor));
+  const opaqueInSheet = useContext(GlassSheetOpaqueCardsContext);
+  const resolved =
+    colors ??
+    GlassCardDefaults.colors(undefined, resolvedDark, Boolean(isDynamicColor), opaqueInSheet);
   return (
-    <div
-      role={onClick ? "button" : undefined}
-      tabIndex={onClick ? 0 : undefined}
+    <Card
+      cornerRadius={cornerRadius}
+      insideMargin={insideMargin}
+      colors={resolved}
+      pressFeedbackType={pressFeedbackType}
+      holdDownState={holdDownState}
       onClick={onClick}
-      onKeyDown={
-        onClick
-          ? (e) => {
-              if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault();
-                onClick();
-              }
-            }
-          : undefined
-      }
-      style={{
-        borderRadius: cornerRadius,
-        padding: insideMargin,
-        backgroundColor: resolved.color,
-        color: resolved.contentColor,
-        ...style,
-      }}
-      className={cn("overflow-hidden", onClick && "miuix-sink cursor-pointer", className)}
+      onLongPress={onLongPress}
+      className={className}
+      style={style}
     >
       {children}
-    </div>
+    </Card>
   );
 }

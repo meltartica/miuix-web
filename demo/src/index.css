@@ -1,2 +1,13 @@
 @import "tailwindcss";
 @import "miuix-web/styles.css";
+
+/* Keep outgoing pages painted until the pager's slide finishes. */
+.demo-pager-track > [data-active="false"] {
+  content-visibility: hidden;
+  transition: content-visibility 320ms allow-discrete;
+}
+
+[data-miuix-pager-dragging] > .demo-pager-track > [data-active] {
+  content-visibility: visible;
+  transition: none;
+}
