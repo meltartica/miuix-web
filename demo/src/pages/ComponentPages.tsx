@@ -1,4 +1,7 @@
+import { PreferenceMenus } from "../components/PreferenceMenus";
+import { useWindowMatch } from "../useWindowMatch";
 import React, { useMemo, useState } from "react";
+import { Close1, Contacts, More, Ok, Settings, Share, Tune } from "miuix-web/icons";
 import {
   ArrowPreference,
   BasicComponent,
@@ -8,19 +11,16 @@ import {
   ColorPalette,
   ColorPicker,
   ColorSpace,
-  GlassBottomSheet,
-  GlassDialog,
   GlassDropdownPreference,
   HorizontalDivider,
-  MiuixIcons,
+  IconButton,
+  TextButton,
+  VerticalDivider,
   NumberPicker,
   OverlayBottomSheet,
   OverlayDialog,
-  OverlayDropdownMenu,
   OverlayDropdownPreference,
-  OverlayIconCascadingDropdownMenu,
-  OverlayIconDropdownMenu,
-  OverlaySpinnerPreference,
+  parseCssAlpha,
   parseCssColorToRgb01,
   PullToRefresh,
   RadioButtonPreference,
@@ -33,16 +33,19 @@ import {
   SwitchPreference,
   SymbolIcon,
   Text,
+  TextField,
   toHsv,
   useMiuixTheme,
+  VerticalSlider,
   WindowBottomSheet,
   WindowDialog,
-  WindowDropdownMenu,
   WindowDropdownPreference,
-  WindowIconCascadingDropdownMenu,
-  WindowIconDropdownMenu,
-  WindowSpinnerPreference,
 } from "miuix-web";
+import {
+  GlassBottomSheetDemo,
+  GlassDialogDemo,
+  GlassHalfBottomSheetDemo,
+} from "../components/GlassDemoComponents";
 
 /* -------------------------------------------------------------------------- */
 /* PullToRefreshPage                                                          */
@@ -56,13 +59,17 @@ export function PullToRefreshPage({ refreshSignal = 0 }: { refreshSignal?: numbe
   const dropdownOptions = ["Option 1", "Option 2", "Option 3", "Option 4"];
 
   const triggerRefresh = () => {
-    if (isRefreshing) return;
     setIsRefreshing(true);
-    setTimeout(() => {
+  };
+
+  React.useEffect(() => {
+    if (!isRefreshing) return;
+    const timer = window.setTimeout(() => {
       setDropdownCount((c) => c + 6);
       setIsRefreshing(false);
-    }, 600);
-  };
+    }, 100);
+    return () => window.clearTimeout(timer);
+  }, [isRefreshing]);
 
   React.useEffect(() => {
     if (refreshSignal > 0) {
@@ -100,8 +107,7 @@ export function PullToRefreshPage({ refreshSignal = 0 }: { refreshSignal?: numbe
             onValueChange={setThresholdValue}
             min={0}
             max={1}
-            step={0.01}
-            magnetThreshold={0.01}
+            steps={99}
             showKeyPoints
             keyPoints={[0, 0.25, 0.5, 0.75, 1]}
             valueFormatter={(v) => `${Math.round(v * 100)}%`}
@@ -139,6 +145,32 @@ export function PullToRefreshPage({ refreshSignal = 0 }: { refreshSignal?: numbe
 /* DialogPage                                                                 */
 /* -------------------------------------------------------------------------- */
 export function DialogPage() {
+  const landscape = useWindowMatch("(orientation: landscape)");
+  const title = "Wide Dialog";
+  const summary = "Rotate to landscape to see the effect.";
+  const wideProps = {
+    title: landscape ? undefined : title,
+    summary: landscape ? undefined : summary,
+    maxWidth: landscape ? 560 : undefined,
+  };
+  const wideContent = (dismiss: () => void) => (
+    <div className="flex">
+      {landscape && (
+        <>
+          <div className="flex min-w-0 flex-1 flex-col justify-center gap-2 text-center">
+            <Text text={title} variant="title4" fontWeight={500} color="var(--miuix-on-background)" />
+            <Text text={summary} variant="body1" lineHeight="21px" color="var(--miuix-on-surface-secondary)" />
+          </div>
+          <VerticalDivider className="mx-5" />
+        </>
+      )}
+      <div className="flex min-w-0 flex-1 flex-col justify-center gap-3">
+        <TextButton text="Allow Once" variant="primary" onClick={dismiss} />
+        <TextButton text="Always Allow" onClick={dismiss} />
+        <TextButton text="Deny" onClick={dismiss} />
+      </div>
+    </div>
+  );
   const [showOverlay, setShowOverlay] = useState(false);
   const [showGlass, setShowGlass] = useState(false);
   const [showWideOverlay, setShowWideOverlay] = useState(false);
@@ -149,7 +181,7 @@ export function DialogPage() {
   const [showCenteredWindow, setShowCenteredWindow] = useState(false);
 
   return (
-    <div className="pt-1 pb-3">
+    <div className="pb-3">
       <SmallTitle text="Overlay" />
       <Card className="mx-3 mb-3">
         <ArrowPreference
@@ -208,31 +240,19 @@ export function DialogPage() {
         dismissText="Cancel"
         confirmText="Confirm"
       />
-      <GlassDialog
-        show={showGlass}
-        title="GlassDialog"
-        summary="Dialog with a glass backdrop"
-        onDismissRequest={() => setShowGlass(false)}
-        dismissText="Cancel"
-        confirmText="Confirm"
-      />
+      <GlassDialogDemo show={showGlass} onDismissRequest={() => setShowGlass(false)} />
       <OverlayDialog
         show={showWideOverlay}
-        title="Wide Dialog"
-        summary="Two-column layout in landscape"
+        {...wideProps}
         onDismissRequest={() => setShowWideOverlay(false)}
-        dismissText="Cancel"
-        confirmText="Confirm"
       >
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
-          <Text text="Column 1 content" variant="body2" />
-          <Text text="Column 2 content" variant="body2" />
-        </div>
+        {wideContent(() => setShowWideOverlay(false))}
       </OverlayDialog>
       <OverlayDialog
         show={showCenteredOverlay}
         title="Centered Dialog"
-        summary="Centered layout on any screen size"
+        summary="largeScreen = true forces the centered presentation on any window size."
+        largeScreen
         onDismissRequest={() => setShowCenteredOverlay(false)}
         dismissText="Cancel"
         confirmText="Confirm"
@@ -248,16 +268,16 @@ export function DialogPage() {
       />
       <WindowDialog
         show={showWideWindow}
-        title="Wide WindowDialog"
-        summary="Two-column layout in landscape"
+        {...wideProps}
         onDismissRequest={() => setShowWideWindow(false)}
-        dismissText="Cancel"
-        confirmText="Confirm"
-      />
+      >
+        {wideContent(() => setShowWideWindow(false))}
+      </WindowDialog>
       <WindowDialog
         show={showCenteredWindow}
-        title="Centered WindowDialog"
-        summary="Centered layout on any screen size"
+        title="Centered Dialog"
+        summary="Centered layout on any screen size."
+        largeScreen
         onDismissRequest={() => setShowCenteredWindow(false)}
         dismissText="Cancel"
         confirmText="Confirm"
@@ -270,23 +290,53 @@ export function DialogPage() {
 /* BottomSheetPage                                                            */
 /* -------------------------------------------------------------------------- */
 export function BottomSheetPage() {
+  const { resolvedDark, isDynamicColor } = useMiuixTheme();
+  const sheetCard = resolvedDark && !isDynamicColor
+    ? { backgroundColor: "var(--miuix-secondary-container)" } : undefined;
   const [showOverlay, setShowOverlay] = useState(false);
   const [showGlass, setShowGlass] = useState(false);
   const [showGlassHalf, setShowGlassHalf] = useState(false);
   const [showWindow, setShowWindow] = useState(false);
+  const [overlayAllowDismiss, setOverlayAllowDismiss] = useState(true);
+  const [overlayNestedScroll, setOverlayNestedScroll] = useState(true);
+  const [windowAllowDismiss, setWindowAllowDismiss] = useState(true);
+  const [windowNestedScroll, setWindowNestedScroll] = useState(true);
+  const [overlayText, setOverlayText] = useState("");
+  const [windowText, setWindowText] = useState("");
   const [dropdownIdx, setDropdownIdx] = useState(0);
   const [sw, setSw] = useState(true);
 
-  const sheetBody = (
-    <div className="p-4 space-y-3">
-      <Card>
-        <OverlayDropdownPreference
-          title="Dropdown"
-          items={["Option 1", "Option 2"]}
-          selectedIndex={dropdownIdx}
-          onSelectedIndexChange={setDropdownIdx}
+  const renderSheetContent = (
+    allowDismiss: boolean,
+    onAllowDismissChange: (v: boolean) => void,
+    enableNestedScroll: boolean,
+    onEnableNestedScrollChange: (v: boolean) => void,
+    text: string,
+    onTextChange: (v: string) => void,
+    dropdown: React.ReactNode,
+  ) => (
+    <div className="pb-6">
+      <SmallTitle text="Settings" />
+      <Card className="mb-3" style={sheetCard}>
+        <SwitchPreference
+          title="Allow Dismiss"
+          summary="Drag or Back to dismiss"
+          checked={allowDismiss}
+          onCheckedChange={onAllowDismissChange}
         />
-        <SwitchPreference title="Switch" checked={sw} onCheckedChange={setSw} />
+        <SwitchPreference
+          title="Enable Nested Scroll"
+          summary="Scroll content vs Drag sheet"
+          checked={enableNestedScroll}
+          onCheckedChange={onEnableNestedScrollChange}
+        />
+      </Card>
+
+      <SmallTitle text="Content" />
+      <TextField value={text} onValueChange={onTextChange} label="TextField" className="mb-3 w-full" />
+      <Card className="mb-3" style={sheetCard}>
+        {dropdown}
+        <SwitchPreference title="SwitchPref" checked={sw} onCheckedChange={setSw} />
       </Card>
     </div>
   );
@@ -328,32 +378,69 @@ export function BottomSheetPage() {
       <OverlayBottomSheet
         show={showOverlay}
         title="BottomSheet"
+        allowDismiss={overlayAllowDismiss}
+        enableNestedScroll={overlayNestedScroll}
+        dimColor="rgba(0, 0, 0, 0.2)"
         onDismissRequest={() => setShowOverlay(false)}
+        startAction={
+          <IconButton onClick={() => setShowOverlay(false)} aria-label="Cancel">
+            <SymbolIcon symbol={Close1} size={24} />
+          </IconButton>
+        }
+        endAction={
+          <IconButton onClick={() => setShowOverlay(false)} aria-label="Confirm">
+            <SymbolIcon symbol={Ok} size={24} />
+          </IconButton>
+        }
       >
-        {sheetBody}
+        {renderSheetContent(
+          overlayAllowDismiss,
+          setOverlayAllowDismiss,
+          overlayNestedScroll,
+          setOverlayNestedScroll,
+          overlayText,
+          setOverlayText,
+          <OverlayDropdownPreference
+            title="DropdownPref"
+            items={["Option 1", "Option 2"]}
+            selectedIndex={dropdownIdx}
+            onSelectedIndexChange={setDropdownIdx}
+          />,
+        )}
       </OverlayBottomSheet>
-      <GlassBottomSheet
-        show={showGlass}
-        title="GlassBottomSheet"
-        onDismissRequest={() => setShowGlass(false)}
-      >
-        {sheetBody}
-      </GlassBottomSheet>
-      <GlassBottomSheet
-        show={showGlassHalf}
-        title="Half GlassBottomSheet"
-        onDismissRequest={() => setShowGlassHalf(false)}
-      >
-        <div className="p-4">
-          <Text text="Half-height sheet content." variant="body2" />
-        </div>
-      </GlassBottomSheet>
+      <GlassBottomSheetDemo show={showGlass} onDismissRequest={() => setShowGlass(false)} />
+      <GlassHalfBottomSheetDemo show={showGlassHalf} onDismissRequest={() => setShowGlassHalf(false)} />
       <WindowBottomSheet
         show={showWindow}
-        title="WindowBottomSheet"
+        title="BottomSheet"
+        allowDismiss={windowAllowDismiss}
+        enableNestedScroll={windowNestedScroll}
         onDismissRequest={() => setShowWindow(false)}
+        startAction={
+          <IconButton onClick={() => setShowWindow(false)} aria-label="Cancel">
+            <SymbolIcon symbol={Close1} size={24} />
+          </IconButton>
+        }
+        endAction={
+          <IconButton onClick={() => setShowWindow(false)} aria-label="Confirm">
+            <SymbolIcon symbol={Ok} size={24} />
+          </IconButton>
+        }
       >
-        {sheetBody}
+        {renderSheetContent(
+          windowAllowDismiss,
+          setWindowAllowDismiss,
+          windowNestedScroll,
+          setWindowNestedScroll,
+          windowText,
+          setWindowText,
+          <WindowDropdownPreference
+            title="DropdownPref"
+            items={["Option 1", "Option 2"]}
+            selectedIndex={dropdownIdx}
+            onSelectedIndexChange={setDropdownIdx}
+          />,
+        )}
       </WindowBottomSheet>
     </div>
   );
@@ -393,11 +480,13 @@ export function SnackbarPage({ snackbar }: { snackbar: SnackbarHostState }) {
           title={actionTitle}
           onClick={() => {
             setActionTitle("Action: Alive");
-            snackbar.showSnackbar("This message has an action button.", {
-              actionLabel: "Undo",
-              onAction: () => setActionTitle("Action: Undo"),
-              onDismiss: () => setActionTitle((cur) => (cur === "Action: Undo" ? cur : "Action: Expired")),
-            });
+            snackbar
+              .showSnackbar("This message has an action button.", {
+                actionLabel: "Undo",
+              })
+              .then((result) =>
+                setActionTitle(result === "actionPerformed" ? "Action: Undo" : "Action: Expired"),
+              );
           }}
         />
         <ArrowPreference
@@ -432,8 +521,14 @@ export function SnackbarPage({ snackbar }: { snackbar: SnackbarHostState }) {
 
       <SmallTitle text="Queue Actions" />
       <Card className="mx-3 mb-3">
-        <ArrowPreference title="Dismiss Oldest" onClick={() => snackbar.dismiss()} />
-        <ArrowPreference title="Dismiss Newest" onClick={() => snackbar.dismiss()} />
+        <ArrowPreference
+          title="Dismiss Oldest"
+          onClick={() => snackbar.oldestSnackbarData()?.dismiss()}
+        />
+        <ArrowPreference
+          title="Dismiss Newest"
+          onClick={() => snackbar.newestSnackbarData()?.dismiss()}
+        />
       </Card>
     </div>
   );
@@ -442,6 +537,47 @@ export function SnackbarPage({ snackbar }: { snackbar: SnackbarHostState }) {
 /* -------------------------------------------------------------------------- */
 /* SliderPage                                                                 */
 /* -------------------------------------------------------------------------- */
+const customKeyPoints = [0, 25, 50, 75, 100];
+const percent = (value: number) => `${Math.round(value * 100)}%`;
+
+function VerticalSliderSection() {
+  const [values, setValues] = useState([0.3, 5, 5, 50, 0.7]);
+  const examples = [
+    { title: "Normal", max: 1 },
+    { title: "Steps", max: 6, steps: 5 },
+    { title: "Points", max: 6, steps: 5, showKeyPoints: true },
+    { title: "Custom", max: 100, showKeyPoints: true, keyPoints: customKeyPoints },
+    { title: "Disabled", max: 1, enabled: false },
+  ];
+  return (
+    <>
+      <SmallTitle text="Vertical Slider" />
+      <Card className="mx-3 mb-3">
+        <div className="flex justify-evenly p-3">
+          {examples.map(({ title, ...props }, i) => (
+            <div
+              key={title}
+              className="flex min-w-0 flex-1 flex-col items-center text-center text-[12px]"
+            >
+              <VerticalSlider
+                {...props}
+                width={25}
+                style={{ height: 160 }}
+                value={values[i]}
+                hapticEffect={props.max === 1 ? "edge" : "step"}
+                onValueChange={(next) => setValues((old) => old.map((v, j) => (i === j ? next : v)))}
+              />
+              {title}
+              <br />
+              {props.max === 6 ? `${values[i]}/6` : percent(values[i] / props.max)}
+            </div>
+          ))}
+        </div>
+      </Card>
+    </>
+  );
+}
+
 export function SliderPage() {
   const [val, setVal] = useState(0.3);
   const [stepsVal, setStepsVal] = useState(3);
@@ -461,7 +597,7 @@ export function SliderPage() {
               color="var(--miuix-on-surface-variant-actions)"
             />
           }
-          bottomAction={<Slider value={val} onValueChange={setVal} min={0} max={1} step={0.01} />}
+          bottomAction={<Slider value={val} onValueChange={setVal} />}
         />
         <BasicComponent
           title="Steps"
@@ -486,7 +622,17 @@ export function SliderPage() {
         <BasicComponent
           title="Disabled"
           enabled={false}
-          bottomAction={<Slider value={0.7} onValueChange={() => {}} min={0} max={1} enabled={false} steps={9} showKeyPoints />}
+          bottomAction={
+            <Slider
+              value={0.7}
+              onValueChange={() => {}}
+              min={0}
+              max={1}
+              enabled={false}
+              steps={9}
+              showKeyPoints
+            />
+          }
         />
       </Card>
 
@@ -501,9 +647,7 @@ export function SliderPage() {
               color="var(--miuix-on-surface-variant-actions)"
             />
           }
-          bottomAction={
-            <RangeSlider value={rangeVal} onValueChange={setRangeVal} min={0} max={1} step={0.01} />
-          }
+          bottomAction={<RangeSlider value={rangeVal} onValueChange={setRangeVal} />}
         />
         <BasicComponent
           title="Steps"
@@ -533,6 +677,7 @@ export function SliderPage() {
           }
         />
       </Card>
+      <VerticalSliderSection />
     </div>
   );
 }
@@ -540,21 +685,56 @@ export function SliderPage() {
 /* -------------------------------------------------------------------------- */
 /* ColorCodeSection (shared by ColorPickerPage & ColorPalettePage)            */
 /* -------------------------------------------------------------------------- */
+function ColorCodeValue({ label, value }: { label: string; value: string }) {
+  const timer = React.useRef<number | undefined>(undefined);
+  const [failed, setFailed] = useState(false);
+  const cancel = () => window.clearTimeout(timer.current);
+  React.useEffect(() => cancel, []);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(value);
+      setFailed(false);
+      navigator.vibrate?.(15);
+    } catch {
+      setFailed(true);
+    }
+  };
+  return (
+    <button
+      type="button"
+      aria-label={`Copy ${label}`}
+      className={failed ? "select-text" : "select-none"}
+      onPointerDown={(event) => {
+        if (event.button === 0) timer.current = window.setTimeout(copy, 500);
+      }}
+      onPointerUp={cancel}
+      onPointerCancel={cancel}
+      onPointerLeave={cancel}
+      onContextMenu={(event) => { if (!failed) event.preventDefault(); }}
+      onClick={(event) => { if (event.detail === 0) void copy(); }}
+    >
+      <Text text={value} variant="body2" color="var(--miuix-on-surface-variant-actions)" />
+      {failed && <span role="status">Select the value to copy</span>}
+    </button>
+  );
+}
+
 function ColorCodeSection({ selectedColor }: { selectedColor: string }) {
   const { hex, rgba, hsl } = useMemo(() => {
     const [r, g, b] = parseCssColorToRgb01(selectedColor);
     const ri = Math.round(r * 255);
     const gi = Math.round(g * 255);
     const bi = Math.round(b * 255);
+    const alpha = Math.round(parseCssAlpha(selectedColor) * 255);
+    const opacity = Math.round((alpha * 1000) / 255) / 1000;
     const hsv = toHsv(selectedColor);
     const v = hsv.v / 100;
     const chroma = (v * hsv.s) / 100;
     const lightness = v - chroma / 2;
-    const saturation =
-      chroma === 0 ? 0 : chroma / (1 - Math.abs(2 * lightness - 1));
+    const saturation = chroma === 0 ? 0 : chroma / (1 - Math.abs(2 * lightness - 1));
     return {
-      hex: `#${ri.toString(16).padStart(2, "0")}${gi.toString(16).padStart(2, "0")}${bi.toString(16).padStart(2, "0")}`.toUpperCase(),
-      rgba: `${ri}, ${gi}, ${bi}, 1`,
+      hex: `#${alpha === 255 ? "" : alpha.toString(16).padStart(2, "0")}${ri.toString(16).padStart(2, "0")}${gi.toString(16).padStart(2, "0")}${bi.toString(16).padStart(2, "0")}`.toUpperCase(),
+      rgba: `${ri}, ${gi}, ${bi}, ${Number.isInteger(opacity) ? opacity.toFixed(1) : opacity}`,
       hsl: `${Math.round(hsv.h) % 360}°, ${Math.round(saturation * 100)}%, ${Math.round(lightness * 100)}%`,
     };
   }, [selectedColor]);
@@ -571,13 +751,7 @@ function ColorCodeSection({ selectedColor }: { selectedColor: string }) {
           <BasicComponent
             key={label}
             title={label}
-            endActions={
-              <Text
-                text={value}
-                variant="body2"
-                color="var(--miuix-on-surface-variant-actions)"
-              />
-            }
+            endActions={<ColorCodeValue label={label} value={value} />}
           />
         ))}
       </Card>
@@ -615,11 +789,7 @@ export function ColorPickerPage() {
           selectedIndex={colorSpaceIdx}
           onSelectedIndexChange={setColorSpaceIdx}
         />
-        <SwitchPreference
-          title="Color Preview"
-          checked={showPreview}
-          onCheckedChange={setShowPreview}
-        />
+        <SwitchPreference title="Color Preview" checked={showPreview} onCheckedChange={setShowPreview} />
       </Card>
     </div>
   );
@@ -658,18 +828,14 @@ export function ColorPalettePage() {
           checked={includeGrayColumn}
           onCheckedChange={setIncludeGrayColumn}
         />
-        <SwitchPreference
-          title="Color Preview"
-          checked={showPreview}
-          onCheckedChange={setShowPreview}
-        />
+        <SwitchPreference title="Color Preview" checked={showPreview} onCheckedChange={setShowPreview} />
         <HorizontalDivider className="mx-4" />
         <SliderPreference
           title="Rows"
           value={rows}
           min={3}
           max={12}
-          steps={8}
+          step={1}
           onValueChange={(v) => setRows(Math.round(v))}
           valueFormatter={(v) => `${Math.round(v)}`}
         />
@@ -678,7 +844,7 @@ export function ColorPalettePage() {
           value={hueColumns}
           min={6}
           max={18}
-          steps={11}
+          step={1}
           onValueChange={(v) => setHueColumns(Math.round(v))}
           valueFormatter={(v) => `${Math.round(v)}`}
         />
@@ -687,7 +853,7 @@ export function ColorPalettePage() {
           value={cornerRadius}
           min={0}
           max={32}
-          steps={31}
+          step={1}
           onValueChange={(v) => setCornerRadius(Math.round(v))}
           valueFormatter={(v) => `${Math.round(v)} dp`}
         />
@@ -834,7 +1000,11 @@ export function NumberPickerPage() {
         <SwitchPreference title="Enabled" checked={enabled} onCheckedChange={setEnabled} />
         <SwitchPreference title="Wrap Around" checked={wrapAround} onCheckedChange={setWrapAround} />
         {demoIdx !== 2 ? (
-          <SwitchPreference title="Leading Zero" checked={leadingZero} onCheckedChange={setLeadingZero} />
+          <SwitchPreference
+            title="Leading Zero"
+            checked={leadingZero}
+            onCheckedChange={setLeadingZero}
+          />
         ) : null}
         <HorizontalDivider className="mx-4" />
         <SliderPreference
@@ -869,12 +1039,15 @@ export function PreferencesPage() {
   const [chkEnd, setChkEnd] = useState(false);
   const [chkStart, setChkStart] = useState(false);
   const [radioIdx, setRadioIdx] = useState(0);
-  const [sliderVal, setSliderVal] = useState(40);
-  const [rangeVal, setRangeVal] = useState<[number, number]>([20, 75]);
-  const [ovDropdown, setOvDropdown] = useState(0);
-  const [winDropdown, setWinDropdown] = useState(1);
-  const [ovSpinner, setOvSpinner] = useState(0);
-  const [winSpinner, setWinSpinner] = useState(1);
+  const [sliderVal, setSliderVal] = useState(0.3);
+  const [stepsVal, setStepsVal] = useState(100);
+  const [stepsPoints, setStepsPoints] = useState(5);
+  const [customPoints, setCustomPoints] = useState(25);
+  const [rangeVal, setRangeVal] = useState<[number, number]>([0.2, 0.8]);
+  const [rangeSteps, setRangeSteps] = useState<[number, number]>([2, 8]);
+  const [customRange, setCustomRange] = useState<[number, number]>([20, 80]);
+  const [volume, setVolume] = useState(0.5);
+  const [volumeInput, setVolumeInput] = useState<string | null>(null);
 
   return (
     <div className="pt-1 pb-3">
@@ -924,104 +1097,166 @@ export function PreferencesPage() {
           checked={chkStart}
           onCheckedChange={setChkStart}
         />
-        <CheckboxPreference title="Disabled Checkbox" checked enabled={false} onCheckedChange={() => {}} />
+        <CheckboxPreference
+          title="Disabled Checkbox"
+          checked
+          enabled={false}
+          onCheckedChange={() => {}}
+        />
       </Card>
 
       <SmallTitle text="RadioButtonPreference" />
       <Card className="mx-3 mb-3">
-        {["Option 1", "Option 2"].map((label, idx) => (
+        {["Option A", "Option B", "Option C"].map((label, idx) => (
           <RadioButtonPreference
             key={label}
             title={label}
+            summary={`Selected: ${radioIdx === idx}`}
             selected={radioIdx === idx}
             onClick={() => setRadioIdx(idx)}
           />
         ))}
-        <RadioButtonPreference title="Disabled" selected enabled={false} onClick={() => {}} />
+        <RadioButtonPreference
+          title="Disabled RadioButton"
+          summary="This option is unavailable"
+          selected
+          enabled={false}
+          onClick={() => {}}
+        />
       </Card>
 
-      <SmallTitle text="SliderPreference & RangeSliderPreference" />
+      <SmallTitle text="SliderPreference" />
       <Card className="mx-3 mb-3">
         <SliderPreference
-          title="SliderPreference"
+          title="Normal"
           value={sliderVal}
           onValueChange={setSliderVal}
-          valueFormatter={(v) => `${Math.round(v)}%`}
+          valueText={percent(sliderVal)}
         />
+        <SliderPreference
+          title="Steps"
+          value={stepsVal}
+          onValueChange={setStepsVal}
+          max={200}
+          steps={199}
+          hapticEffect="step"
+          valueText={`${stepsVal}/200`}
+        />
+        <SliderPreference
+          title="Steps with Key Points"
+          value={stepsPoints}
+          onValueChange={setStepsPoints}
+          max={8}
+          steps={7}
+          hapticEffect="step"
+          showKeyPoints
+          valueText={`${stepsPoints}/8`}
+        />
+        <SliderPreference
+          title="Custom Key Points"
+          value={customPoints}
+          onValueChange={setCustomPoints}
+          max={100}
+          hapticEffect="step"
+          showKeyPoints
+          keyPoints={customKeyPoints}
+          valueText={`${Math.round(customPoints)}%`}
+        />
+        <SliderPreference
+          title="Disabled"
+          enabled={false}
+          value={0.7}
+          onValueChange={() => {}}
+          valueText="70%"
+        />
+      </Card>
+      <SmallTitle text="RangeSliderPreference" />
+      <Card className="mx-3 mb-3">
         <RangeSliderPreference
-          title="RangeSliderPreference"
+          title="Range"
           value={rangeVal}
           onValueChange={setRangeVal}
+          valueText={rangeVal.map(percent).join(" - ")}
+        />
+        <RangeSliderPreference
+          title="Range with Key Points"
+          value={rangeSteps}
+          onValueChange={setRangeSteps}
+          max={8}
+          steps={7}
+          showKeyPoints
+          hapticEffect="step"
+          valueText={rangeSteps.join(" - ")}
+        />
+        <RangeSliderPreference
+          title="Custom Range Points"
+          value={customRange}
+          onValueChange={setCustomRange}
+          max={100}
+          keyPoints={[0, 20, 40, 60, 80, 100]}
+          showKeyPoints
+          hapticEffect="step"
+          valueText={customRange.map((v) => Math.round(v) + "%").join(" - ")}
+        />
+        <RangeSliderPreference
+          title="Disabled"
+          value={[0.3, 0.7]}
+          enabled={false}
+          onValueChange={() => {}}
+          valueText="30% - 70%"
         />
       </Card>
 
-      <SmallTitle text="ArrowPreference" />
+      <SmallTitle text="Arrow" />
       <Card className="mx-3 mb-3">
-        <ArrowPreference title="ArrowPreference" summary="Summary" endActions="Detail" />
-        <ArrowPreference title="Disabled ArrowPreference" enabled={false} />
+        <ArrowPreference
+          title="Arrow"
+          startAction={<SymbolIcon symbol={Contacts} size={24} className="me-2" />}
+          endActions={
+            <Text text="End" variant="body2" color="var(--miuix-on-surface-variant-actions)" />
+          }
+          onClick={() => {}}
+        />
+        <SliderPreference
+          title="Volume"
+          value={volume}
+          onValueChange={setVolume}
+          valueText={`${Math.trunc(volume * 100)}%`}
+          holdDownState={volumeInput !== null}
+          onClick={() => setVolumeInput(String(Math.trunc(volume * 100)))}
+        />
+        <ArrowPreference
+          title="Disabled Arrow"
+          enabled={false}
+          endActions={
+            <Text text="End" variant="body2" color="var(--miuix-disabled-on-secondary-variant)" />
+          }
+        />
       </Card>
+      <OverlayDialog
+        show={volumeInput !== null}
+        title="Adjust Volume"
+        summary="Enter 0-100"
+        onDismissRequest={() => setVolumeInput(null)}
+        dismissText="Cancel"
+        confirmText="Confirm"
+        onConfirm={() => {
+          if (volumeInput) setVolume(Number(volumeInput) / 100);
+        }}
+      >
+        <TextField
+          singleLine
+          inputMode="numeric"
+          value={volumeInput ?? ""}
+          className="pb-4"
+          onValueChange={(text) => {
+            const digits = text.replace(/\D/g, "").slice(0, 3);
+            setVolumeInput(digits ? String(Math.min(100, Number(digits))) : "");
+          }}
+        />
+      </OverlayDialog>
 
-      <SmallTitle text="DropdownPreference & SpinnerPreference" />
-      <Card className="mx-3 mb-3">
-        <OverlayDropdownPreference
-          title="OverlayDropdownPreference"
-          items={["Option 1", "Option 2", "Option 3"]}
-          selectedIndex={ovDropdown}
-          onSelectedIndexChange={setOvDropdown}
-        />
-        <WindowDropdownPreference
-          title="WindowDropdownPreference"
-          items={["Option 1", "Option 2", "Option 3"]}
-          selectedIndex={winDropdown}
-          onSelectedIndexChange={setWinDropdown}
-        />
-        <OverlaySpinnerPreference
-          title="OverlaySpinnerPreference"
-          items={[
-            { title: "Option 1", summary: "Summary 1" },
-            { title: "Option 2", summary: "Summary 2" },
-          ]}
-          selectedIndex={ovSpinner}
-          onSelectedIndexChange={setOvSpinner}
-        />
-        <WindowSpinnerPreference
-          title="WindowSpinnerPreference"
-          items={[
-            { title: "Option 1", summary: "Summary 1" },
-            { title: "Option 2", summary: "Summary 2" },
-          ]}
-          selectedIndex={winSpinner}
-          onSelectedIndexChange={setWinSpinner}
-        />
-      </Card>
-
-      <SmallTitle text="DropdownMenu & IconDropdownMenu" />
-      <Card className="mx-3 mb-3 p-4 flex flex-wrap gap-3 items-center">
-        <OverlayDropdownMenu
-          title="OverlayDropdownMenu"
-          items={[{ title: "Item 1" }, { title: "Item 2" }]}
-        />
-        <WindowDropdownMenu
-          title="WindowDropdownMenu"
-          items={[{ title: "Item 1" }, { title: "Item 2" }]}
-        />
-        <OverlayIconDropdownMenu
-          icon={<SymbolIcon symbol={MiuixIcons.Tune} size={22} />}
-          items={[{ title: "Tune" }, { title: "Reset" }]}
-        />
-        <WindowIconDropdownMenu
-          icon={<SymbolIcon symbol={MiuixIcons.Share} size={22} />}
-          items={[{ title: "Share" }, { title: "Copy" }]}
-        />
-        <OverlayIconCascadingDropdownMenu
-          icon={<SymbolIcon symbol={MiuixIcons.More} size={22} />}
-          items={[{ title: "Group", children: [{ title: "Leaf A" }, { title: "Leaf B" }] }]}
-        />
-        <WindowIconCascadingDropdownMenu
-          icon={<SymbolIcon symbol={MiuixIcons.Settings} size={22} />}
-          items={[{ title: "Group", children: [{ title: "Leaf A" }, { title: "Leaf B" }] }]}
-        />
-      </Card>
+      <PreferenceMenus />
     </div>
   );
 }

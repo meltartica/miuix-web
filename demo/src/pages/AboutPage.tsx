@@ -1,4 +1,5 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useLayoutEffect, useRef, useState } from "react";
+import { Back, ChevronBackward } from "miuix-web/icons";
 import {
   ArrowPreference,
   GlassBottomSheet,
@@ -7,7 +8,6 @@ import {
   GlassIconButton,
   GlassTopAppBar,
   IconButton,
-  MiuixIcons,
   Scaffold,
   SwitchPreference,
   SymbolIcon,
@@ -22,13 +22,17 @@ export interface AboutPageProps {
   onOpenLicenses: () => void;
   /** Mirrors appState.topAppBarStyle == 1 */
   glass?: boolean;
+  enableBlur?: boolean;
+  centerObstructionStart?: number;
+  railInset?: number;
+  enableScrollEndHaptic?: boolean;
 }
 
 function clamp(v: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, v));
 }
 
-export function AboutPage({ onBack, onOpenLicenses, glass = false }: AboutPageProps) {
+export function AboutPage({ onBack, onOpenLicenses, glass = false, enableBlur = true, centerObstructionStart, railInset = 0, enableScrollEndHaptic }: AboutPageProps) {
   const { resolvedDark } = useMiuixTheme();
   const titleRef = useRef<HTMLDivElement>(null);
   const handleFrame = (colors: Float32Array, points: Float32Array, info: BgEffectFrameInfo) => {
@@ -72,76 +76,45 @@ export function AboutPage({ onBack, onOpenLicenses, glass = false }: AboutPagePr
   const logoSpacerRef = useRef<HTMLDivElement>(null);
   const logoHeaderRef = useRef<HTMLDivElement>(null);
   const [logoHeight, setLogoHeight] = useState(313);
-  const [headerHeight, setHeaderHeight] = useState(56);
-  // Upstream: the cards item is at least viewport-height tall (Spacer(fillParentMaxHeight)),
-  // so the list scrolls until the cards sit directly under the top bar.
-  const [cardsMinHeight, setCardsMinHeight] = useState(0);
+  const [headerHeight, setHeaderHeight] = useState(64);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    const spacer = logoSpacerRef.current;
+    const logo = logoHeaderRef.current;
+    const host = spacer?.closest<HTMLElement>('[data-miuix-scroll-container="true"]');
+    const header = host?.querySelector("header");
+    if (!host || !header || !logo || !spacer) return;
+    const update = () => {
+      const distance = Math.min(spacer.offsetHeight, host.scrollHeight - host.clientHeight);
+      setScrollProgress(distance > 0 ? clamp(host.scrollTop / distance, 0, 1) : 0);
+    };
     const measure = () => {
-      const h = document.querySelector("header")?.getBoundingClientRect().height ?? 56;
-      setHeaderHeight(h);
-      setCardsMinHeight(Math.max(0, window.innerHeight - h - 12));
-      if (logoHeaderRef.current) {
-        setLogoHeight(logoHeaderRef.current.offsetHeight);
-      }
+      setHeaderHeight(header.offsetHeight);
+      setLogoHeight(logo.offsetHeight);
+      update();
     };
     measure();
-    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
-    if (ro && logoHeaderRef.current) ro.observe(logoHeaderRef.current);
-    const headerEl = document.querySelector("header");
-    if (ro && headerEl) ro.observe(headerEl);
-    window.addEventListener("resize", measure, { passive: true });
+    const observer = new ResizeObserver(measure);
+    for (const element of [host, header, logo, spacer]) observer.observe(element);
+    host.addEventListener("scroll", update, { passive: true });
     return () => {
-      ro?.disconnect();
-      window.removeEventListener("resize", measure);
+      observer.disconnect();
+      host.removeEventListener("scroll", update);
     };
-  }, []);
+  }, [glass]);
 
-  useEffect(() => {
-    const scrollHost =
-      (logoSpacerRef.current?.closest('[data-miuix-nav-scroll="true"]') as HTMLElement | null) ??
-      null;
-    let settleTimer: number | null = null;
-    const getScrollY = () => (scrollHost ? scrollHost.scrollTop : window.scrollY);
-    const getMaxScroll = () =>
-      scrollHost
-        ? Math.max(1, scrollHost.scrollHeight - scrollHost.clientHeight)
-        : Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
-    const getSnapTarget = () => {
-      const spacerH = logoSpacerRef.current?.offsetHeight || 396;
-      return Math.min(spacerH, getMaxScroll());
-    };
-    const onScroll = () => {
-      const snapTarget = getSnapTarget();
-      const progress = clamp(getScrollY() / Math.max(1, snapTarget), 0, 1);
-      setScrollProgress(progress);
-
-      if (settleTimer !== null) window.clearTimeout(settleTimer);
-      if (progress > 0.01 && progress < 0.99) {
-        settleTimer = window.setTimeout(() => {
-          const curTarget = getSnapTarget();
-          const curProgress = clamp(getScrollY() / Math.max(1, curTarget), 0, 1);
-          if (curProgress > 0.01 && curProgress < 0.99) {
-            const top = curProgress >= 0.45 ? curTarget : 0;
-            if (scrollHost) scrollHost.scrollTo({ top, behavior: "smooth" });
-            else window.scrollTo({ top, behavior: "smooth" });
-          }
-        }, 140);
-      }
-    };
-    onScroll();
-    const target: EventTarget = scrollHost ?? window;
-    target.addEventListener("scroll", onScroll, { passive: true });
-    return () => {
-      target.removeEventListener("scroll", onScroll);
-      if (settleTimer !== null) window.clearTimeout(settleTimer);
-    };
-  }, []);
-
-  const collapsed = scrollProgress >= 0.99;
-  const showTitle = scrollProgress >= 0.45;
-  const contentScrolled = scrollProgress > 0;
+  const collapsed = scrollProgress === 1;
+  const barProps = {
+    title: "About",
+    expandable: false,
+    centerObstructionStart,
+    isContentScrolled: scrollProgress > 0,
+    progressiveBlur: enableBlur && (glass || collapsed),
+    color: "transparent",
+    titleColor: scrollProgress >= 0.45 ? "var(--miuix-on-surface)" : "transparent",
+    className: "[&_h1]:transition-colors [&_h1]:duration-200",
+    style: { backgroundColor: collapsed && !enableBlur ? "var(--miuix-surface)" : "transparent" },
+  };
 
   const iconProgress = clamp((scrollProgress - 0.35) / 0.15, 0, 1);
   const projectNameProgress = clamp((scrollProgress - 0.2) / 0.15, 0, 1);
@@ -149,33 +122,26 @@ export function AboutPage({ onBack, onOpenLicenses, glass = false }: AboutPagePr
 
   const topBar = glass ? (
     <GlassTopAppBar
-      title="About"
-      expandable={false}
-      isContentScrolled={contentScrolled}
-      color="transparent"
-      titleColor={showTitle ? "var(--miuix-on-surface)" : "transparent"}
+      {...barProps}
       navigationIcon={
         <GlassIconButton onClick={onBack} aria-label="Back">
-          <SymbolIcon symbol={MiuixIcons.ChevronBackward} size={28} />
+          <SymbolIcon symbol={ChevronBackward} size={28} />
         </GlassIconButton>
       }
     />
   ) : (
     <TopAppBar
-      title="About"
-      expandable={false}
-      color={collapsed ? "var(--miuix-surface)" : "transparent"}
-      titleColor={showTitle ? "var(--miuix-on-surface)" : "transparent"}
-      style={{ transition: "color 200ms ease" }}
+      {...barProps}
       navigationIcon={
         <IconButton onClick={onBack} aria-label="Back">
-          <SymbolIcon symbol={MiuixIcons.Back} size={24} />
+          <SymbolIcon symbol={Back} size={24} />
         </IconButton>
       }
     />
   );
 
   return (
+    <div className="demo-rail-pane" style={{ marginInlineStart: railInset }}>
     <BgEffectBackground
       dynamicBackground={dynamicBackground}
       isOs3Effect={isOs3Effect}
@@ -188,7 +154,8 @@ export function AboutPage({ onBack, onOpenLicenses, glass = false }: AboutPagePr
       <div className="pointer-events-none sticky top-0 z-0 h-0 w-full overflow-visible">
         <div
           ref={logoHeaderRef}
-          className="flex flex-col items-center pt-[188px]"
+          className="flex flex-col items-center"
+          style={{ paddingTop: headerHeight + 92 }}
         >
         <div
           style={{
@@ -240,8 +207,8 @@ export function AboutPage({ onBack, onOpenLicenses, glass = false }: AboutPagePr
         </div>
       </div>
 
-      <Scaffold topBar={topBar} containerColor="transparent">
-        <div className="relative z-10 mx-auto max-w-4xl">
+      <Scaffold enableMouseDrag scrollMode="container" topBar={topBar} containerColor="transparent" enableScrollEndHaptic={enableScrollEndHaptic}>
+        <div className="relative z-10 w-full">
           <div
             ref={logoSpacerRef}
             onClick={() => setShowTextureSet(true)}
@@ -250,7 +217,7 @@ export function AboutPage({ onBack, onOpenLicenses, glass = false }: AboutPagePr
             aria-label="Open Background Effect Settings"
           />
 
-          <div style={{ minHeight: cardsMinHeight }} className="pb-3">
+          <div style={{ minHeight: `calc(100dvh - ${headerHeight}px)` }} className="pb-3">
             <GlassCard className="mx-3">
               <ArrowPreference
                 title="View Source"
@@ -325,5 +292,6 @@ export function AboutPage({ onBack, onOpenLicenses, glass = false }: AboutPagePr
         </div>
       </GlassBottomSheet>
     </BgEffectBackground>
+    </div>
   );
 }

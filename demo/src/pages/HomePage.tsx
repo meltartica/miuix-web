@@ -1,11 +1,23 @@
+import { LoadMorePage, MultiScaffoldTestPage, NavigationTestPage, NestedNavTestPage } from "./NavigationTestPages";
+import { BlurPage } from "./BlurPage";
 import React, { useEffect, useMemo, useState } from "react";
+import {
+  Edit,
+  Email,
+  Favorites,
+  HomeScreen,
+  Info,
+  Messages,
+  Refresh,
+  Settings,
+  Tune,
+} from "miuix-web/icons";
 import {
   AccelerateEasing,
   ArrowPreference,
   Badge,
   BadgedBox,
   BasicComponent,
-  BlurSurface,
   BreadcrumbBar,
   Button,
   ButtonDefaults,
@@ -17,19 +29,17 @@ import {
   ColorPalette,
   ColorPicker,
   DecelerateEasing,
-  DesktopWindow,
   folmeSpring,
   GlassDialog,
+  type GlassMaterialVariant,
   HorizontalDivider,
   Hsv,
   Icon,
   IconButton,
   InfiniteProgressIndicator,
   LinearProgressIndicator,
-  MiuixIcons,
   NavDisplay,
-  NavigationRail,
-  NavTransitions,
+  type NavDisplayProps,
   NumberPicker,
   OkHsv,
   OkLab,
@@ -45,13 +55,11 @@ import {
   OverlaySpinnerPreference,
   PlainTooltip,
   platform,
-  ProgressiveBlur,
   PullToRefresh,
   RadioButtonPreference,
   RangeSlider,
   RangeSliderPreference,
   RichTooltipBox,
-  Scaffold,
   SearchBar,
   SinOutEasing,
   Slider,
@@ -76,7 +84,6 @@ import {
   useSnackbarHostState,
   VerticalScrollBar,
   WindowBottomSheet,
-  WindowCaptionBar,
   WindowCascadingListPopup,
   WindowDialog,
   WindowDropdownMenu,
@@ -115,6 +122,7 @@ type DemoRoute =
   | "progressiveBlur"
   | "glass"
   | "navigationTest"
+  | "expansionDetail"
   | "multiScaffoldTest"
   | "nestedNavTest"
   | "overscrollLoadMoreTest";
@@ -135,42 +143,101 @@ const ROUTE_TITLES: Record<DemoRoute, string> = {
   progressiveBlur: "Progressive Blur",
   glass: "Glass Component",
   navigationTest: "Navigation test",
-  multiScaffoldTest: "MultiScaffold Test",
-  nestedNavTest: "Nested Navigation Test",
-  overscrollLoadMoreTest: "Overscroll + Load More Test",
+  expansionDetail: "Navigation test",
+  multiScaffoldTest: "Multi-Scaffold Test",
+  nestedNavTest: "Nested Navigation",
+  overscrollLoadMoreTest: "Overscroll + Load More",
 };
 
 export function HomePage({
   onSubRouteChange,
+  navigationOptions,
+  sidebarRef,
 }: {
+  sidebarRef: React.Ref<(route: "main" | "preferences" | "glass") => void>;
+  navigationOptions: Pick<NavDisplayProps<DemoRoute>, "transition" | "enableCornerClip" | "dimAmount" | "blockInputDuringTransition" | "enableSwipeBack">;
   onSubRouteChange?: (
-    sub: { title: string; onBack: () => void; actions?: React.ReactNode } | null,
+    sub: {
+      route: DemoRoute;
+      title: string;
+      onBack: () => void;
+      actions?: React.ReactNode;
+      bottomContent?: React.ReactNode;
+      progressiveBlur?: boolean;
+      topBarGlassProps?: {
+        material?: GlassMaterialVariant;
+        stroke?: string | null;
+        alpha: number;
+      } | null;
+      bottomBar?: React.ReactNode;
+      searchExpanded?: boolean;
+    } | null,
   ) => void;
 }) {
   const nav = useNavController<DemoRoute>("main");
-  const nestedNav = useNavController<string>("Step 1");
+  React.useImperativeHandle(sidebarRef, () => (route: "main" | "preferences" | "glass") => {
+    if (nav.current === route) return;
+    if (route === "main") nav.popToRoot();
+    else nav.push(route);
+  }, [nav]);
+  const nestedNav = useNavController<number>(1);
+  const goBack = React.useCallback(() => {
+    if (nav.current === "nestedNavTest" && nestedNav.canPop) nestedNav.pop();
+    else nav.pop();
+  }, [nav, nestedNav]);
   const snackbar = useSnackbarHostState();
   const [pullRefreshSignal, setPullRefreshSignal] = useState(0);
+  const [glassActions, setGlassActions] = useState<React.ReactNode>(undefined);
+  const [glassBottomContent, setGlassBottomContent] = useState<React.ReactNode>(null);
+  const [glassProgressiveBlur, setGlassProgressiveBlur] = useState(true);
+  const [glassTopBarProps, setGlassTopBarProps] = useState<{
+    material?: GlassMaterialVariant;
+    stroke?: string | null;
+    alpha: number;
+  } | null>(null);
+  const [glassBottomBar, setGlassBottomBar] = useState<React.ReactNode>(null);
+  const [glassSearchExpanded, setGlassSearchExpanded] = useState(false);
 
   useEffect(() => {
     if (nav.current === "main") {
       onSubRouteChange?.(null);
     } else {
       onSubRouteChange?.({
-        title: ROUTE_TITLES[nav.current],
-        onBack: () => nav.pop(),
+        route: nav.current,
+        title: nav.current === "navigationTest" || nav.current === "expansionDetail"
+          ? `Navigate Test ${nav.backStack.filter(key => key === "navigationTest" || key === "expansionDetail").length}`
+          : ROUTE_TITLES[nav.current],
+        onBack: goBack,
         actions:
           nav.current === "pullToRefresh" ? (
             <IconButton
               onClick={() => setPullRefreshSignal((s) => s + 1)}
               aria-label="Refresh"
             >
-              <SymbolIcon symbol={MiuixIcons.Refresh} size={24} />
+              <SymbolIcon symbol={Refresh} size={24} />
             </IconButton>
+          ) : nav.current === "glass" ? (
+            glassActions
           ) : undefined,
+        bottomContent: nav.current === "glass" ? glassBottomContent : undefined,
+        progressiveBlur: nav.current === "glass" ? glassProgressiveBlur : undefined,
+        topBarGlassProps: nav.current === "glass" ? glassTopBarProps : undefined,
+        bottomBar: nav.current === "glass" ? glassBottomBar : undefined,
+        searchExpanded: nav.current === "glass" ? glassSearchExpanded : false,
       });
     }
-  }, [nav.current, onSubRouteChange, nav]);
+  }, [
+    nav.current,
+    goBack,
+    glassActions,
+    glassBottomContent,
+    glassProgressiveBlur,
+    glassTopBarProps,
+    glassBottomBar,
+    glassSearchExpanded,
+    onSubRouteChange,
+    nav,
+  ]);
 
   // Inline MainPage section states
   const [searchQuery, setSearchQuery] = useState("");
@@ -189,20 +256,7 @@ export function HomePage({
   const [text2, setText2] = useState("");
   const [text3, setText3] = useState("");
   const [text4, setText4] = useState("");
-  const [animatedProgress, setAnimatedProgress] = useState(0);
   const [showLongPressDialog, setShowLongPressDialog] = useState(false);
-
-  useEffect(() => {
-    let raf = 0;
-    const start = performance.now();
-    const tick = (now: number) => {
-      const cycle = ((now - start) % 2000) / 1000;
-      setAnimatedProgress(cycle <= 1 ? cycle : 2 - cycle);
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, []);
 
   // Pushed ComponentPage states
   const [showOverlayDialog, setShowOverlayDialog] = useState(false);
@@ -232,8 +286,6 @@ export function HomePage({
 
   const [refreshing, setRefreshing] = useState(false);
   const [refreshCount, setRefreshCount] = useState(0);
-  const [railIdx, setRailIdx] = useState(0);
-  const [loadMoreItems, setLoadMoreItems] = useState(12);
 
   const colorSpaces = useMemo(() => {
     const hsv = toHsv(pickedColor);
@@ -254,24 +306,28 @@ export function HomePage({
     return `Platform=${platform()}, folmeSpring(k=${sp.stiffness.toFixed(1)}, d=${sp.dampingRatio}), Accel(0.5)=${AccelerateEasing()(0.5).toFixed(2)}, Decel(0.5)=${DecelerateEasing()(0.5).toFixed(2)}, SinOut(0.5)=${SinOutEasing(0.5).toFixed(2)}`;
   }, []);
 
-  const renderSubHeader = (title: string) => (
-    <div className="mx-3 mb-2 flex items-center gap-2">
-      <IconButton onClick={() => nav.pop()} aria-label="Back">
-        <SymbolIcon symbol={MiuixIcons.Back} size={20} />
-      </IconButton>
-      <Text text={title} variant="title3" fontWeight={600} />
-    </div>
-  );
 
   return (
     <div className="relative">
       <NavDisplay
+        restoreScroll
         controller={nav}
-        transition={NavTransitions.MiuixDefault}
+        {...navigationOptions}
+        enableEscapeBack
+        onBack={goBack}
         entryProvider={(route) => {
           switch (route) {
             case "glass":
-              return <GlassPage />;
+              return (
+                <GlassPage
+                  onTopBarActionsChange={setGlassActions}
+                  onTopBarBottomContentChange={setGlassBottomContent}
+                  onTopBarProgressiveBlurChange={setGlassProgressiveBlur}
+                  onTopBarGlassPropsChange={setGlassTopBarProps}
+                  onBottomBarChange={setGlassBottomBar}
+                  onSearchExpandedChange={setGlassSearchExpanded}
+                />
+              );
 
             case "pullToRefresh":
               return <PullToRefreshPage refreshSignal={pullRefreshSignal} />;
@@ -302,134 +358,24 @@ export function HomePage({
 
             case "textureBlur":
             case "foregroundBlur":
-              return (
-                <div className="pt-1 pb-4 space-y-3">
-                  {renderSubHeader(route === "textureBlur" ? "Texture Blur" : "Foreground Blur")}
-                  <Card className="mx-3 p-4">
-                    <div className="relative h-32 overflow-hidden rounded-[16px] bg-gradient-to-br from-[#3482FF] via-[#8B7DFF] to-[#34C759] p-4 flex items-center justify-center">
-                      <BlurSurface blurRadius={18} className="rounded-[14px] px-4 py-3">
-                        <Text
-                          text={route === "textureBlur" ? "BlurSurface (Backdrop)" : "Foreground BlurSurface"}
-                          variant="body1"
-                          color="#FFFFFF"
-                        />
-                      </BlurSurface>
-                    </div>
-                  </Card>
-                </div>
-              );
-
             case "progressiveBlur":
-              return (
-                <div className="pt-1 pb-4 space-y-3">
-                  {renderSubHeader("Progressive Blur")}
-                  <Card className="mx-3 p-4">
-                    <div className="relative h-32 overflow-hidden rounded-[16px] bg-gradient-to-br from-[#FF9500] via-[#FF2D55] to-[#AF52DE]">
-                      <ProgressiveBlur
-                        direction="topToBottom"
-                        blurRadius={20}
-                        className="h-16 w-full flex items-center justify-center"
-                      >
-                        <Text text="ProgressiveBlur (topToBottom)" variant="body2" color="#FFFFFF" />
-                      </ProgressiveBlur>
-                    </div>
-                  </Card>
-                </div>
-              );
+              return <BlurPage key={route} kind={route} />;
 
-            case "navigationTest":
-              return (
-                <div className="pt-1 pb-4 space-y-3">
-                  {renderSubHeader("Navigation test")}
-                  <Card className="mx-3 p-4 space-y-3">
-                    <Text text={`Current stack depth: ${nav.backStack.length}`} variant="body1" />
-                    <Text text={animInfo} variant="footnote2" color="var(--miuix-on-surface-variant-summary)" />
-                    <div className="flex gap-2">
-                      <Button onClick={() => nav.push("nestedNavTest")}>Push Nested</Button>
-                      <Button variant="secondary" onClick={() => nav.popToRoot()}>
-                        Pop to Root
-                      </Button>
-                    </div>
-                  </Card>
-                </div>
-              );
-
+            case "expansionDetail":
+            case "navigationTest": {
+              const render = () => <NavigationTestPage
+                push={() => nav.push("navigationTest")}
+                expand={source => nav.push("expansionDetail", source)}
+                popAll={() => nav.popUntil(key => key !== "navigationTest" && key !== "expansionDetail")}
+              />;
+              return route === "expansionDetail" ? { key: route, transition: "Expansion", render } : render();
+            }
             case "multiScaffoldTest":
-              return (
-                <div className="pt-1 pb-4 space-y-3">
-                  {renderSubHeader("MultiScaffold Test")}
-                  <Card className="mx-3 overflow-hidden">
-                    <DesktopWindow>
-                      <WindowCaptionBar title="DesktopWindow + WindowCaptionBar" subtitle="MultiScaffold" />
-                      <Scaffold
-                        topBar={<TopAppBar title="Nested Scaffold" />}
-                        className="min-h-[200px]"
-                      >
-                        <div className="p-4 flex gap-3 items-start">
-                          <NavigationRail
-                            items={[
-                              { label: "Home", icon: <SymbolIcon symbol={MiuixIcons.Home} size={20} /> },
-                              { label: "Tune", icon: <SymbolIcon symbol={MiuixIcons.Tune} size={20} /> },
-                            ]}
-                            selectedIndex={railIdx}
-                            onSelect={setRailIdx}
-                          />
-                          <Text text={`Nested Scaffold + NavigationRail (${railIdx})`} variant="body2" />
-                        </div>
-                      </Scaffold>
-                    </DesktopWindow>
-                  </Card>
-                </div>
-              );
-
+              return <MultiScaffoldTestPage />;
             case "nestedNavTest":
-              return (
-                <div className="pt-1 pb-4 space-y-3">
-                  {renderSubHeader("Nested Navigation Test")}
-                  <Card className="mx-3 p-4 space-y-3">
-                    <NavDisplay
-                      controller={nestedNav}
-                      transition={NavTransitions.Expansion}
-                      entryProvider={(step) => (
-                        <div className="space-y-3">
-                          <Text text={`Nested Entry: ${step}`} variant="headline2" />
-                          <div className="flex gap-2">
-                            <Button
-                              onClick={() =>
-                                nestedNav.push(`Step ${nestedNav.backStack.length + 1}`)
-                              }
-                            >
-                              Push Nested Step
-                            </Button>
-                            {nestedNav.canPop ? (
-                              <Button variant="secondary" onClick={() => nestedNav.pop()}>
-                                Pop Nested
-                              </Button>
-                            ) : null}
-                          </div>
-                        </div>
-                      )}
-                    />
-                  </Card>
-                </div>
-              );
-
+              return <NestedNavTestPage inner={nestedNav} pushOuter={() => nav.push("navigationTest")} />;
             case "overscrollLoadMoreTest":
-              return (
-                <div className="pt-1 pb-4 space-y-3">
-                  {renderSubHeader("Overscroll + Load More Test")}
-                  <Card className="mx-3">
-                    {Array.from({ length: loadMoreItems }, (_, i) => (
-                      <BasicComponent key={i} title={`List Item #${i + 1}`} />
-                    ))}
-                    <div className="p-3 flex justify-center">
-                      <Button variant="secondary" onClick={() => setLoadMoreItems((n) => n + 5)}>
-                        Load More (+5)
-                      </Button>
-                    </div>
-                  </Card>
-                </div>
-              );
+              return <LoadMorePage />;
 
             case "main":
             default: {
@@ -444,7 +390,7 @@ export function HomePage({
               const progressValues: Array<number | null> = [0.0, 0.25, 0.5, 0.75, 1.0, null];
 
               return (
-                <div className="pt-1 pb-3">
+                <div className="pb-3">
                   {/* 1. SearchBar */}
                   <SmallTitle text="SearchBar" />
                   <div className="mb-3">
@@ -461,7 +407,7 @@ export function HomePage({
                     <BasicComponent
                       title="Title"
                       summary="Summary"
-                      startAction={<Text text="Start" variant="body1" />}
+                      startAction={<Text text="Start" variant="main" />}
                       endActions={
                         <div className="flex items-center gap-2 text-[14px] text-[var(--miuix-on-surface-variant-actions)]">
                           <span>End1</span>
@@ -476,7 +422,7 @@ export function HomePage({
                       startAction={
                         <Text
                           text="Start"
-                          variant="body1"
+                          variant="main"
                           color="var(--miuix-disabled-on-secondary-variant)"
                         />
                       }
@@ -594,6 +540,7 @@ export function HomePage({
                       value={text4}
                       onValueChange={setText4}
                       label="Placeholder & SingleLine"
+                      singleLine
                       useLabelAsPlaceholder
                     />
                   </div>
@@ -601,13 +548,13 @@ export function HomePage({
                   {/* 9. ProgressIndicator */}
                   <SmallTitle text="ProgressIndicator" />
                   <div className="mx-[15px] mb-3 space-y-3">
-                    <LinearProgressIndicator progress={animatedProgress} />
+                    <AnimatedProgress indicator={LinearProgressIndicator} />
                     {progressValues.map((val, idx) => (
                       <LinearProgressIndicator key={idx} progress={val} />
                     ))}
                   </div>
                   <div className="mx-3 mb-3 flex flex-wrap items-center justify-evenly gap-3">
-                    <CircularProgressIndicator progress={animatedProgress} />
+                    <AnimatedProgress indicator={CircularProgressIndicator} />
                     {progressValues.map((val, idx) => (
                       <CircularProgressIndicator key={idx} progress={val} />
                     ))}
@@ -678,9 +625,9 @@ export function HomePage({
                   {/* 11. Tooltip */}
                   <SmallTitle text="Tooltip" />
                   <Card className="mx-3 mb-3 p-3 flex flex-wrap items-center justify-evenly gap-3">
-                    <TooltipBox tooltip={<PlainTooltip text="Edit" />}>
+                    <TooltipBox tooltip={<PlainTooltip>Edit</PlainTooltip>}>
                       <IconButton aria-label="Edit">
-                        <SymbolIcon symbol={MiuixIcons.Edit} size={22} />
+                        <SymbolIcon symbol={Edit} size={22} />
                       </IconButton>
                     </TooltipBox>
                     <RichTooltipBox
@@ -689,7 +636,7 @@ export function HomePage({
                       actionText="Got it"
                     >
                       <IconButton aria-label="Rich tooltip">
-                        <SymbolIcon symbol={MiuixIcons.Info} size={22} />
+                        <SymbolIcon symbol={Info} size={22} />
                       </IconButton>
                     </RichTooltipBox>
                   </Card>
@@ -698,16 +645,16 @@ export function HomePage({
                   <SmallTitle text="Badge" />
                   <Card className="mx-3 mb-3 p-3 flex flex-wrap items-center justify-evenly gap-4">
                     <BadgedBox badge={<Badge />}>
-                      <Icon symbol={MiuixIcons.Messages} size={28} />
+                      <Icon symbol={Messages} size={28} />
                     </BadgedBox>
                     <BadgedBox badge={<Badge>8</Badge>}>
-                      <Icon symbol={MiuixIcons.Email} size={28} />
+                      <Icon symbol={Email} size={28} />
                     </BadgedBox>
                     <BadgedBox badge={<Badge>99+</Badge>}>
-                      <Icon symbol={MiuixIcons.Settings} size={28} />
+                      <Icon symbol={Settings} size={28} />
                     </BadgedBox>
                     <BadgedBox badge={<Badge>5</Badge>}>
-                      <Icon symbol={MiuixIcons.Favorites} size={28} />
+                      <Icon symbol={Favorites} size={28} />
                     </BadgedBox>
                   </Card>
 
@@ -745,7 +692,7 @@ export function HomePage({
 
                   {/* 17. Other */}
                   <SmallTitle text="Other" />
-                  <Card className="mx-3 mb-3">
+                  <Card className="mx-3">
                     <ArrowPreference
                       title="Navigation test"
                       summary="Navigate to a Navigation Page"
@@ -777,4 +724,18 @@ export function HomePage({
       <SnackbarHost state={snackbar} />
     </div>
   );
+}
+
+function AnimatedProgress({ indicator: Indicator }: { indicator: React.ComponentType<{ progress: number }> }) {
+  const [progress, setProgress] = useState(0);
+  useEffect(() => {
+    let frame: number;
+    const tick = (now: number) => {
+      setProgress(1 - Math.abs((now % 2000) / 1000 - 1));
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, []);
+  return <Indicator progress={progress} />;
 }

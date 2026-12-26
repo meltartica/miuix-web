@@ -90,7 +90,7 @@ function TextStyleSection({
 
 export function TextStylePage() {
   return (
-    <div className="pt-1 pb-3">
+    <div>
       <TextStyleSection title="Title Styles" entries={STYLE_ENTRIES.slice(0, 4)} />
       <TextStyleSection title="Headline Styles" entries={STYLE_ENTRIES.slice(4, 6)} />
       <TextStyleSection title="Body Styles" entries={STYLE_ENTRIES.slice(6, 12)} />

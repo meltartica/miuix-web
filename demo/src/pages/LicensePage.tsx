@@ -1,10 +1,10 @@
 import React from "react";
+import { Next } from "miuix-web/icons";
 import {
   ArrowPreference,
   Card,
   GlassTopAppBar,
   IconButton,
-  MiuixIcons,
   Scaffold,
   SymbolIcon,
   TopAppBar,
@@ -59,24 +59,25 @@ const LIBRARIES: LicenseLibrary[] = [
 export interface LicensePageProps {
   onBack: () => void;
   useGlassTopBar?: boolean;
+  enableBlur?: boolean;
 }
 
-export function LicensePage({ onBack, useGlassTopBar = false }: LicensePageProps) {
+export function LicensePage({ onBack, useGlassTopBar = false, enableBlur = true }: LicensePageProps) {
   const navIcon = (
     <IconButton onClick={onBack} aria-label="Back">
-      <SymbolIcon symbol={MiuixIcons.Next} size={26} className="-scale-x-100" />
+      <SymbolIcon symbol={Next} size={26} className="-scale-x-100" />
     </IconButton>
   );
 
   const topBar = useGlassTopBar ? (
-    <GlassTopAppBar title="Third Party Licenses" navigationIcon={navIcon} />
+    <GlassTopAppBar title="Third Party Licenses" navigationIcon={navIcon} progressiveBlur={enableBlur} />
   ) : (
     <TopAppBar title="Third Party Licenses" navigationIcon={navIcon} />
   );
 
   return (
-    <Scaffold topBar={topBar}>
-      <div className="mx-auto max-w-4xl pb-6">
+    <Scaffold enableMouseDrag scrollMode="container" topBar={topBar}>
+      <div className="mx-auto max-w-4xl pb-3">
         {LIBRARIES.map((lib) => (
           <Card key={lib.name} className="mx-3 mt-3">
             <ArrowPreference
