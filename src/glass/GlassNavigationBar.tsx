@@ -53,6 +53,8 @@ export interface GlassNavigationBarProps {
   selectedId: string;
   onSelect: (id: string) => void;
   visible?: boolean;
+  /** Layout placement: `"bottom"` (default floating bottom bar) or `"inline"` (inside a top navbar or custom header). */
+  placement?: "bottom" | "inline";
   mode?: NavigationBarDisplayMode;
   showLabel?: boolean;
   trailingAction?: React.ReactNode;
@@ -77,6 +79,7 @@ export function GlassNavigationBar({
   selectedId,
   onSelect,
   visible = true,
+  placement = "bottom",
   mode = "IconAndText",
   showLabel = true,
   trailingAction,
@@ -304,13 +307,15 @@ export function GlassNavigationBar({
       aria-label="Glass navigation"
       aria-hidden={!visible || undefined}
       style={{
-        bottom: GlassNavigationBarDefaults.BottomPadding,
+        ...(placement === "bottom" ? { bottom: GlassNavigationBarDefaults.BottomPadding } : undefined),
         transform: showScale < 0.999 ? `scale(${showScale.toFixed(4)})` : undefined,
         opacity: visibility < 0.999 ? visibility : undefined,
         filter: hideBlurPx > 0.2 ? `blur(${hideBlurPx.toFixed(1)}px)` : undefined,
       }}
       className={cn(
-        "pointer-events-none fixed inset-x-0 z-30 flex justify-center px-6",
+        placement === "bottom"
+          ? "pointer-events-none fixed inset-x-0 z-30 flex justify-center px-6"
+          : "relative flex w-full justify-center",
         className,
       )}
     >
