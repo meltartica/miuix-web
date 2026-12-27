@@ -1,9 +1,12 @@
 import React, { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { MiuixIcons } from "miuix-web/icons/all";
 import {
+  BasicComponent,
   Card,
   GlassDialog,
-  SearchBar,
+  GlassSearchOverlay,
+  InputField,
   Slider,
   SmallTitle,
   SnackbarHost,
@@ -13,6 +16,8 @@ import {
   useSnackbarHostState,
   type VariableSymbol,
 } from "miuix-web";
+
+const SEARCH_SUGGESTIONS = ["Alarm", "Search", "Settings"] as const;
 
 const SYMBOL_PRESET_WEIGHTS: Array<{ label: string; value: number }> = [
   { label: "Light", value: SymbolWeights.Light },
@@ -37,22 +42,92 @@ function isVariableSymbol(val: unknown): val is VariableSymbol {
   );
 }
 
+function isWordBoundaryMatch(name: string, query: string, firstMatchIndex: number): boolean {
+  let idx = firstMatchIndex;
+  const lowerName = name.toLowerCase();
+  const lowerQuery = query.toLowerCase();
+  while (idx > 0) {
+    const ch = name[idx];
+    const prev = name[idx - 1];
+    if ((ch >= "A" && ch <= "Z") || !/[a-zA-Z0-9]/.test(prev)) {
+      return true;
+    }
+    idx = lowerName.indexOf(lowerQuery, idx + 1);
+  }
+  return false;
+}
+
+function filterIcons(symbols: VariableSymbol[], query: string): VariableSymbol[] {
+  const trimmed = query.trim();
+  if (!trimmed) return [];
+  const lowerQuery = trimmed.toLowerCase();
+  const exactMatches: VariableSymbol[] = [];
+  const prefixMatches: VariableSymbol[] = [];
+  const wordMatches: VariableSymbol[] = [];
+  const substringMatches: VariableSymbol[] = [];
+
+  for (const sym of symbols) {
+    const name = sym.name;
+    const matchIndex = name.toLowerCase().indexOf(lowerQuery);
+    if (matchIndex < 0) continue;
+    if (name.length === trimmed.length) {
+      exactMatches.push(sym);
+    } else if (matchIndex === 0) {
+      prefixMatches.push(sym);
+    } else if (isWordBoundaryMatch(name, trimmed, matchIndex)) {
+      wordMatches.push(sym);
+    } else {
+      substringMatches.push(sym);
+    }
+  }
+
+  return [...exactMatches, ...prefixMatches, ...wordMatches, ...substringMatches];
+}
+
+export interface IconPageProps {
+  glassTopBar: boolean;
+  enableBlur: boolean;
+  searchOpen: boolean;
+  onSearchOpenChange: (open: boolean) => void;
+}
+
 export function IconPage({
-  externalQuery,
-  showInlineSearch = false,
-}: {
-  externalQuery?: string;
-  showInlineSearch?: boolean;
-}) {
-  const [internalQuery, setInternalQuery] = useState("");
-  const query = externalQuery !== undefined ? externalQuery : internalQuery;
+  glassTopBar,
+  enableBlur,
+  searchOpen,
+  onSearchOpenChange,
+}: IconPageProps) {
+  const [searchQuery, setSearchQuery] = useState("");
   const [symbolWeight, setSymbolWeight] = useState<number>(SymbolWeights.Regular);
   const deferredWeight = useDeferredValue(symbolWeight);
   const [selectedSymbol, setSelectedSymbol] = useState<VariableSymbol | null>(null);
   const [dialogWeight, setDialogWeight] = useState<number>(SymbolWeights.Regular);
   const [columns, setColumns] = useState(4);
   const containerRef = useRef<HTMLDivElement>(null);
+  const originalInputWrapperRef = useRef<HTMLDivElement>(null);
   const snackbar = useSnackbarHostState();
+
+  useEffect(() => {
+    if (!searchOpen) return;
+    if (!glassTopBar) {
+      setSearchQuery("");
+      requestAnimationFrame(() => {
+        originalInputWrapperRef.current?.querySelector("input")?.focus();
+      });
+    }
+  }, [searchOpen, glassTopBar]);
+
+  useEffect(() => {
+    if (!searchOpen || glassTopBar) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setSearchQuery("");
+        onSearchOpenChange(false);
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [searchOpen, glassTopBar, onSearchOpenChange]);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -84,13 +159,8 @@ export function IconPage({
   }, []);
 
   const sections = useMemo<IconSection[]>(() => {
-    const q = query.trim().toLowerCase();
-    const filtered = q
-      ? allSymbols.filter((s) => s.name.toLowerCase().includes(q))
-      : allSymbols;
-
     const groups = new Map<string, VariableSymbol[]>();
-    for (const sym of filtered) {
+    for (const sym of allSymbols) {
       const first = sym.name.charAt(0).toUpperCase();
       const title = /^[A-Z]$/.test(first) ? first : "#";
       const arr = groups.get(title);
@@ -104,7 +174,74 @@ export function IconPage({
         title,
         items: items.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0)),
       }));
-  }, [allSymbols, query]);
+  }, [allSymbols]);
+
+  const filteredSymbols = useMemo(
+    () => filterIcons(allSymbols, searchQuery),
+    [allSymbols, searchQuery],
+  );
+
+  const handleSearchResultClick = (sym: VariableSymbol) => {
+    onSearchOpenChange(false);
+    setSearchQuery("");
+    const first = sym.name.charAt(0).toUpperCase();
+    const sectionTitle = /^[A-Z]$/.test(first) ? first : "#";
+    window.setTimeout(() => {
+      const root = containerRef.current;
+      if (!root) return;
+      const sectionEl = root.querySelector<HTMLElement>(
+        `[data-icon-section="${CSS.escape(sectionTitle)}"]`,
+      );
+      if (sectionEl) {
+        sectionEl.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+      window.setTimeout(() => {
+        const iconEl = root.querySelector<HTMLElement>(
+          `[data-icon-name="${CSS.escape(sym.name)}"]`,
+        );
+        if (iconEl) {
+          iconEl.scrollIntoView({ behavior: "smooth", block: "center" });
+        }
+      }, 80);
+    }, 400);
+  };
+
+  const renderSearchResults = (queryText: string) => {
+    const isBlank = queryText.trim().length === 0;
+    return (
+      <div className="py-1">
+        {glassTopBar && isBlank
+          ? SEARCH_SUGGESTIONS.map((suggestion) => (
+              <Card key={suggestion} className="mx-3 my-1">
+                <BasicComponent
+                  title={suggestion}
+                  onClick={() => setSearchQuery(suggestion)}
+                />
+              </Card>
+            ))
+          : null}
+        {!isBlank
+          ? filteredSymbols.map((sym) => (
+              <Card key={sym.name} className="mx-3 my-1">
+                <BasicComponent
+                  title={sym.name}
+                  startAction={
+                    <SymbolIcon
+                      symbol={sym}
+                      weight={symbolWeight}
+                      size={24}
+                      squareBox
+                      tint={sym.defaultColor ? undefined : "var(--miuix-on-background)"}
+                    />
+                  }
+                  onClick={() => handleSearchResultClick(sym)}
+                />
+              </Card>
+            ))
+          : null}
+      </div>
+    );
+  };
 
   const openDialog = (sym: VariableSymbol) => {
     setSelectedSymbol(sym);
@@ -120,17 +257,6 @@ export function IconPage({
 
   return (
     <div ref={containerRef} className="pt-3">
-      {/* Inline SearchBar (only when TopAppBar style is Original) */}
-      {showInlineSearch ? (
-        <div className="mb-3">
-          <SearchBar
-            query={internalQuery}
-            onQueryChange={setInternalQuery}
-            placeholder="Search icons"
-          />
-        </div>
-      ) : null}
-
       {/* Variable Weight (wght) control card */}
       <Card className="mx-3 p-4">
         <div className="flex items-center justify-between">
@@ -228,6 +354,49 @@ export function IconPage({
       </GlassDialog>
 
       <SnackbarHost state={snackbar} />
+
+      {glassTopBar ? (
+        <GlassSearchOverlay
+          show={searchOpen}
+          query={searchQuery}
+          onQueryChange={setSearchQuery}
+          onDismissRequest={() => onSearchOpenChange(false)}
+          blurEnabled={enableBlur}
+          label="Search icons"
+        >
+          {(q) => renderSearchResults(q)}
+        </GlassSearchOverlay>
+      ) : searchOpen && typeof document !== "undefined" ? (
+        createPortal(
+          <div className="fixed inset-0 z-[120] flex flex-col bg-[var(--miuix-surface)]">
+            <div className="mx-auto flex w-full max-w-4xl items-center px-3 pt-3 pb-1.5">
+              <div ref={originalInputWrapperRef} className="min-w-0 flex-1">
+                <InputField
+                  query={searchQuery}
+                  onQueryChange={setSearchQuery}
+                  expanded
+                  label="Search icons"
+                  className="w-full"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchQuery("");
+                  onSearchOpenChange(false);
+                }}
+                className="ml-1 shrink-0 cursor-pointer px-3 py-2 text-[16px] font-bold text-[var(--miuix-primary)]"
+              >
+                Cancel
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto pb-8">
+              <div className="mx-auto w-full max-w-4xl">{renderSearchResults(searchQuery)}</div>
+            </div>
+          </div>,
+          document.body,
+        )
+      ) : null}
     </div>
   );
 }
@@ -274,7 +443,7 @@ const VisibleIconSection = React.memo(function VisibleIconSection({
   const placeholderHeight = rowCount * 69 + (rowCount - 1) * 4;
 
   return (
-    <div ref={ref} className={isLast ? "" : "mb-3"}>
+    <div ref={ref} data-icon-section={title} className={isLast ? "" : "mb-3"}>
       <SmallTitle text={title} />
       <Card className="mx-3 px-1.5 py-2">
         {visible ? (
@@ -286,6 +455,7 @@ const VisibleIconSection = React.memo(function VisibleIconSection({
               <button
                 key={sym.name}
                 type="button"
+                data-icon-name={sym.name}
                 onClick={() => onSelect(sym)}
                 onContextMenu={(e) => {
                   e.preventDefault();

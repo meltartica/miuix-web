@@ -1,4 +1,4 @@
-import { type CSSProperties, type ReactNode } from "react";
+import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { SymbolIcon } from "../icons/SymbolIcon";
 import { Search as SearchSymbol } from "../icons/symbols/Search";
 import { cn } from "../utils/cn";
@@ -45,11 +45,22 @@ export function InputField({
   className,
   style,
 }: InputFieldProps) {
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!expanded && document.activeElement === inputRef.current) {
+      inputRef.current?.blur();
+    }
+  }, [expanded]);
+
   return (
     <form
       onSubmit={(e) => {
         e.preventDefault();
         if (enabled) onSearch?.(query);
+      }}
+      onClick={() => {
+        if (enabled) inputRef.current?.focus();
       }}
       className={cn(
         "flex w-full items-center rounded-full transition-colors",
@@ -80,7 +91,9 @@ export function InputField({
         </span>
       )}
       <input
-        type="search"
+        ref={inputRef}
+        type="text"
+        enterKeyHint="search"
         value={query}
         disabled={!enabled}
         onFocus={() => {
@@ -93,7 +106,7 @@ export function InputField({
           }
         }}
         onChange={(e) => onQueryChange(e.target.value)}
-        placeholder={expanded ? "" : label}
+        placeholder={expanded || query.length > 0 ? "" : label}
         className="w-full bg-transparent font-medium text-[var(--miuix-on-surface)] placeholder:text-[var(--miuix-on-surface-container-high)] focus:outline-none"
         style={{
           fontSize: SearchBarDefaults.InputFieldFontSize,
@@ -155,16 +168,40 @@ export function SearchBar({
       <div className={cn("flex flex-col", className)} style={style}>
         <div className="flex w-full items-center">
           <div
-            className="flex-1"
+            className="min-w-0 flex-1"
             style={{
               padding: `${insideMargin.height}px ${insideMargin.width}px`,
             }}
           >
             {inputField}
           </div>
-          {expanded && outsideEndAction ? <div className="shrink-0">{outsideEndAction}</div> : null}
+          {outsideEndAction ? (
+            <div
+              aria-hidden={!expanded}
+              className={cn(
+                "grid shrink-0 transition-[grid-template-columns,opacity,transform] duration-250 ease-out",
+                expanded
+                  ? "grid-cols-[1fr] translate-x-0 opacity-100"
+                  : "pointer-events-none grid-cols-[0fr] translate-x-3 opacity-0",
+              )}
+            >
+              <div className="overflow-hidden whitespace-nowrap">{outsideEndAction}</div>
+            </div>
+          ) : null}
         </div>
-        {expanded && children ? <div>{children}</div> : null}
+        {children ? (
+          <div
+            aria-hidden={!expanded}
+            className={cn(
+              "grid transition-[grid-template-rows,opacity] duration-250 ease-out",
+              expanded
+                ? "grid-rows-[1fr] opacity-100"
+                : "pointer-events-none grid-rows-[0fr] opacity-0",
+            )}
+          >
+            <div className="overflow-hidden">{children}</div>
+          </div>
+        ) : null}
       </div>
     );
   }

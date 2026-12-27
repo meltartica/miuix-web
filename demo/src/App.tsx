@@ -52,7 +52,6 @@ import {
   GlassNavigationRail,
   GlassNavigationRailDefaults,
   NavigationRail,
-  GlassSearchOverlay,
   GlassTextField,
   GlassTopAppBar,
   IconButton,
@@ -346,7 +345,6 @@ function DemoContent({
   const [showScaleDialog, setShowScaleDialog] = useState(false);
   const [scaleInput, setScaleInput] = useState("100");
   const [iconSearchOpen, setIconSearchOpen] = useState(false);
-  const [iconSearchQuery, setIconSearchQuery] = useState("");
   const [homeOptionsOpen, setHomeOptionsOpen] = useState(false);
   const [homeMoreOpen, setHomeMoreOpen] = useState(false);
   const [sortIdx, setSortIdx] = useState(0);
@@ -448,6 +446,13 @@ function DemoContent({
 
   const activeHomeSub = subPage === "none" && selectedTab === "home" ? homeSubRoute : null;
   const searchTransition = useGlassSearchBarTransition(Boolean(activeHomeSub?.searchExpanded));
+  const iconSearchTransition = useGlassSearchBarTransition(
+    iconSearchOpen && topAppBarStyle === 1 && selectedTab === "icon",
+  );
+
+  useEffect(() => {
+    if (selectedTab !== "icon") setIconSearchOpen(false);
+  }, [selectedTab]);
 
   const currentTitle =
     subPage === "themeSettings"
@@ -617,6 +622,34 @@ function DemoContent({
       >
         <SymbolIcon symbol={Search} size={28} />
       </GlassIconButton>
+    ) : undefined;
+
+  const iconTopBarBottomContent =
+    topAppBarStyle === 0 ? (
+      <div
+        style={{
+          padding: "0 12px 6px",
+          opacity: iconSearchOpen ? 0 : 1,
+        }}
+      >
+        <button
+          type="button"
+          onClick={() => setIconSearchOpen(true)}
+          style={{ minHeight: 45 }}
+          className="flex w-full cursor-pointer items-center rounded-full bg-[var(--miuix-surface-container-high)] text-left"
+        >
+          <span className="flex shrink-0 items-center pl-4 pr-2">
+            <SymbolIcon
+              symbol={Search}
+              size={20}
+              color="var(--miuix-on-surface-container-high)"
+            />
+          </span>
+          <span className="text-[17px] font-medium text-[var(--miuix-on-surface-container-high)]">
+            Search icons
+          </span>
+        </button>
+      </div>
     ) : undefined;
 
   const topBarActions = homeActions ?? activeHomeSub?.actions ?? iconActions;
@@ -1337,25 +1370,36 @@ function DemoContent({
                             scrollMode="container"
                             enableMouseDrag
                             enableScrollEndHaptic={enableScrollEndHaptic}
-                            topBar={renderPageTopBar("Icon", undefined, iconActions)}
+                            style={
+                              iconSearchTransition.active
+                                ? {
+                                    opacity: iconSearchTransition.opacity,
+                                    transform: `scale(${iconSearchTransition.scale})`,
+                                    filter:
+                                      iconSearchTransition.blurPx > 0.3
+                                        ? `blur(${iconSearchTransition.blurPx}px)`
+                                        : undefined,
+                                  }
+                                : undefined
+                            }
+                            topBar={renderPageTopBar(
+                              "Icon",
+                              undefined,
+                              iconActions,
+                              undefined,
+                              iconTopBarBottomContent,
+                            )}
                             showScrollBar={false}
                             contentWindowInsets={{ bottom: pagerBottomInset }}
                           >
                             <div className="w-full">
                               <Suspense fallback={null}>
                                 <IconPage
-                                  externalQuery={topAppBarStyle === 1 ? iconSearchQuery : undefined}
-                                  showInlineSearch={topAppBarStyle === 0}
+                                  glassTopBar={topAppBarStyle === 1}
+                                  enableBlur={enableBlur}
+                                  searchOpen={iconSearchOpen}
+                                  onSearchOpenChange={setIconSearchOpen}
                                 />
-                                <GlassSearchOverlay
-                                  show={iconSearchOpen}
-                                  query={iconSearchQuery}
-                                  onQueryChange={setIconSearchQuery}
-                                  onDismissRequest={() => setIconSearchOpen(false)}
-                                  placeholder="Search icons"
-                                >
-                                  <IconPage externalQuery={iconSearchQuery} showInlineSearch={false} />
-                                </GlassSearchOverlay>
                               </Suspense>
                             </div>
                           </Scaffold>,

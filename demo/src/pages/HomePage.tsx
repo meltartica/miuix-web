@@ -37,6 +37,7 @@ import {
   Icon,
   IconButton,
   InfiniteProgressIndicator,
+  InputField,
   LinearProgressIndicator,
   NavDisplay,
   type NavDisplayProps,
@@ -241,6 +242,7 @@ export function HomePage({
 
   // Inline MainPage section states
   const [searchQuery, setSearchQuery] = useState("");
+  const [searchExpanded, setSearchExpanded] = useState(false);
   const [sw1, setSw1] = useState(false);
   const [sw2, setSw2] = useState(true);
   const [chk1, setChk1] = useState(false);
@@ -388,18 +390,57 @@ export function HomePage({
                 { path: "user_0" },
               ];
               const progressValues: Array<number | null> = [0.0, 0.25, 0.5, 0.75, 1.0, null];
+              const searchSuggestions = [
+                "Suggestion 0",
+                "Suggestion 1",
+                "Suggestion 2",
+                "Suggestion 3",
+              ];
 
               return (
                 <div className="pb-3">
                   {/* 1. SearchBar */}
                   <SmallTitle text="SearchBar" />
-                  <div className="mb-3">
-                    <SearchBar
-                      query={searchQuery}
-                      onQueryChange={setSearchQuery}
-                      placeholder="Search"
-                    />
-                  </div>
+                  <SearchBar
+                    className="mb-3"
+                    expanded={searchExpanded}
+                    onExpandedChange={setSearchExpanded}
+                    inputField={
+                      <InputField
+                        query={searchQuery}
+                        onQueryChange={setSearchQuery}
+                        onSearch={() => setSearchExpanded(false)}
+                        expanded={searchExpanded}
+                        onExpandedChange={setSearchExpanded}
+                        label="Search"
+                      />
+                    }
+                    outsideEndAction={
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSearchExpanded(false);
+                          setSearchQuery("");
+                        }}
+                        className="cursor-pointer pr-3 text-[17px] font-bold text-[var(--miuix-primary)]"
+                      >
+                        Cancel
+                      </button>
+                    }
+                  >
+                    <div className="flex flex-col">
+                      {searchSuggestions.map((resultText) => (
+                        <BasicComponent
+                          key={resultText}
+                          title={resultText}
+                          onClick={() => {
+                            setSearchQuery(resultText);
+                            setSearchExpanded(false);
+                          }}
+                        />
+                      ))}
+                    </div>
+                  </SearchBar>
 
                   {/* 2. Basic Component */}
                   <SmallTitle text="Basic Component" />

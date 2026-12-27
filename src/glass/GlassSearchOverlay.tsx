@@ -172,6 +172,9 @@ export function GlassSearchOverlay({
 
   const isExpanded = show ?? expanded ?? true;
   const handleDismiss = onDismissRequest ?? onCancel;
+  const hasDismiss = Boolean(handleDismiss);
+  const handleDismissRef = useRef(handleDismiss);
+  handleDismissRef.current = handleDismiss;
 
   const progress = useTween(isExpanded ? 1 : 0, 400, 0, 400, 0, searchModeEasing);
   const cancelAlpha = useTween(isExpanded ? 1 : 0, 150, 100, 150, 0, linear);
@@ -192,7 +195,7 @@ export function GlassSearchOverlay({
   handleQueryChangeRef.current = handleQueryChange;
 
   useEffect(() => {
-    if (!handleDismiss) return;
+    if (!hasDismiss) return;
     handleQueryChangeRef.current("");
     if (isExpanded) {
       setScrollTop(0);
@@ -200,16 +203,16 @@ export function GlassSearchOverlay({
     } else {
       inputRef.current?.blur();
     }
-  }, [isExpanded, handleDismiss]);
+  }, [isExpanded, hasDismiss]);
 
   useEffect(() => {
-    if (!isExpanded || !handleDismiss) return;
+    if (!isExpanded || !hasDismiss) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") handleDismiss();
+      if (e.key === "Escape") handleDismissRef.current?.();
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [isExpanded, handleDismiss]);
+  }, [isExpanded, hasDismiss]);
 
   if (!active) return null;
 
@@ -366,7 +369,9 @@ export function GlassSearchOverlay({
       />
       <div
         onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)}
-        onClick={() => inputRef.current?.blur()}
+        onClick={(e) => {
+          if (e.target === e.currentTarget) inputRef.current?.blur();
+        }}
         style={{
           opacity: clampedProgress,
           paddingTop: barHeaderHeight,
