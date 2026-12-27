@@ -831,7 +831,7 @@ export function NavDisplay<K>({
         }
 
         const blockPointer =
-          isCovered || (blockInputDuringTransition && isMoving);
+          isCovered || role === "Leaving" || (blockInputDuringTransition && isMoving);
 
         const isFlowBase = !fullScreen && index === Math.min(targetTop, renderedSlots.length - 1);
 

@@ -284,7 +284,7 @@ export function ListPopup({
             opacity: enableWindowDim && mounted && isOpen ? 1 : 0,
             transition: `opacity ${isOpen ? 300 : 150}ms cubic-bezier(.39,.575,.565,1)`,
           }}
-          className="fixed inset-0 z-[100]"
+          className={cn("fixed inset-0 z-[100]", !isOpen && "pointer-events-none")}
         />
         <div
           style={{
@@ -300,7 +300,7 @@ export function ListPopup({
             boxShadow: "0 12px 24px rgba(0, 0, 0, 0.16)",
             borderRadius: ListPopupDefaults.CornerRadius,
           }}
-          className="miuix-portal z-[101]"
+          className={cn("miuix-portal z-[101]", !isOpen && "pointer-events-none")}
         >
           {/* Primary panel (stays mounted underneath and shrinks to 0.95x when submenu opens) */}
           <div
