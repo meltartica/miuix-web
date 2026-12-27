@@ -5,53 +5,90 @@
 import {
   createSquircleRectSvgPath,
   resolveLogicalCorners,
-  SquircleDefaults,
 } from "../squircle/SquirclePath";
+
+/** Default continuous corner extension (`1` = circular arcs, `1.1` = default smooth profile). */
+export const GLASS_DEFAULT_EXTENSION = 1.1;
+
+/** Clamps a corner extension ratio to `[1, 2]`, falling back to `GLASS_DEFAULT_EXTENSION` on NaN. */
+export function sanitizeSquircleExtension(value: number): number {
+  if (Number.isNaN(value)) return GLASS_DEFAULT_EXTENSION;
+  return Math.max(1, Math.min(2, value));
+}
+
+function hasRoomToExtend(radius: number, halfMax: number): boolean {
+  return radius > 0 && radius < halfMax;
+}
 
 /**
  * Defines the silhouette of a glass surface with optional per-corner radii and continuous
- * corner smoothing (`0` = circular arc, `1` = continuous squircle profile).
+ * corner extension (`1` = circular arc, `1.1` = default smooth profile, clamped to `1..2`).
  */
 export class GlassShape {
   readonly topStart: number;
   readonly topEnd: number;
   readonly bottomEnd: number;
   readonly bottomStart: number;
-  readonly smoothing: number;
+  readonly extension: number;
+  readonly absolute: boolean;
 
   constructor(
     topStart: number,
     topEnd: number,
     bottomEnd: number,
     bottomStart: number,
-    smoothing: number = 1,
+    extension: number = GLASS_DEFAULT_EXTENSION,
+    absolute: boolean = false,
   ) {
     this.topStart = topStart;
     this.topEnd = topEnd;
     this.bottomEnd = bottomEnd;
     this.bottomStart = bottomStart;
-    this.smoothing = smoothing;
+    this.extension = sanitizeSquircleExtension(extension);
+    this.absolute = absolute;
   }
 
-  /**
-   * Whether the SDF silhouette diverges from a plain rounded rectangle at `[width, height]`.
-   * Capsules, circles, rectangles, and shapes with zero smoothing match plain rounded rects,
-   * so hardware `border-radius` clipping suffices without a continuous mask path.
-   */
-  requiresContinuousMask(width: number, height: number): boolean {
-    if (this.smoothing <= 0.001 || width <= 0 || height <= 0) return false;
-    const minHalf = Math.min(width, height) * 0.5;
-    return (
-      this.cornerDiverges(this.topStart, minHalf) ||
-      this.cornerDiverges(this.topEnd, minHalf) ||
-      this.cornerDiverges(this.bottomEnd, minHalf) ||
-      this.cornerDiverges(this.bottomStart, minHalf)
+  /** Returns a copy whose start/end corners are resolved physically (ignoring RTL mirroring). */
+  withAbsoluteCorners(): GlassShape {
+    return new GlassShape(
+      this.topStart,
+      this.topEnd,
+      this.bottomEnd,
+      this.bottomStart,
+      this.extension,
+      true,
     );
   }
 
-  private cornerDiverges(corner: number, minHalf: number): boolean {
-    const r = Math.max(0, Math.min(corner, minHalf));
-    return r >= 0.5 && minHalf - r > 1.0;
+  /** Returns a copy with circular arcs (`extension = 1`). */
+  withCircularCorners(): GlassShape {
+    return new GlassShape(
+      this.topStart,
+      this.topEnd,
+      this.bottomEnd,
+      this.bottomStart,
+      1,
+      this.absolute,
+    );
+  }
+
+  /**
+   * Whether the resolved outline has extended corners at `[width, height]`.
+   */
+  requiresContinuousMask(width: number, height: number): boolean {
+    if (this.extension <= 1 || !(width > 0 && height > 0)) return false;
+    const halfMin = Math.min(width, height) * 0.5;
+    const halfMax = Math.max(width, height) * 0.5;
+    const r0 = Math.max(0, Math.min(this.topStart, halfMin));
+    const r1 = Math.max(0, Math.min(this.topEnd, halfMin));
+    const r2 = Math.max(0, Math.min(this.bottomEnd, halfMin));
+    const r3 = Math.max(0, Math.min(this.bottomStart, halfMin));
+    return (
+      hasRoomToExtend(r0, halfMax) ||
+      hasRoomToExtend(r1, halfMax) ||
+      hasRoomToExtend(r2, halfMax) ||
+      hasRoomToExtend(r3, halfMax)
+    );
   }
 
   /**
@@ -63,12 +100,8 @@ export class GlassShape {
       this.topEnd,
       this.bottomEnd,
       this.bottomStart,
-      isRtl,
+      isRtl && !this.absolute,
     );
-    const ext =
-      this.smoothing <= 0
-        ? SquircleDefaults.ExtensionMin
-        : 1 + (SquircleDefaults.Extension - 1) * Math.max(0, Math.min(1, this.smoothing));
     return createSquircleRectSvgPath(
       width,
       height,
@@ -76,8 +109,8 @@ export class GlassShape {
       phys.topRight,
       phys.bottomRight,
       phys.bottomLeft,
-      ext,
-      this.smoothing > 0.001,
+      this.extension,
+      this.extension > 1,
     );
   }
 
@@ -86,14 +119,15 @@ export class GlassShape {
     topEnd?: number;
     bottomEnd?: number;
     bottomStart?: number;
-    smoothing?: number;
+    extension?: number;
   }): GlassShape {
     return new GlassShape(
       overrides?.topStart ?? this.topStart,
       overrides?.topEnd ?? this.topEnd,
       overrides?.bottomEnd ?? this.bottomEnd,
       overrides?.bottomStart ?? this.bottomStart,
-      overrides?.smoothing ?? this.smoothing,
+      overrides?.extension ?? this.extension,
+      this.absolute,
     );
   }
 
@@ -105,12 +139,13 @@ export class GlassShape {
       this.topEnd === other.topEnd &&
       this.bottomEnd === other.bottomEnd &&
       this.bottomStart === other.bottomStart &&
-      this.smoothing === other.smoothing
+      this.extension === other.extension &&
+      this.absolute === other.absolute
     );
   }
 
   toString(): string {
-    return `GlassShape(topStart=${this.topStart}, topEnd=${this.topEnd}, bottomEnd=${this.bottomEnd}, bottomStart=${this.bottomStart}, smoothing=${this.smoothing})`;
+    return `GlassShape(topStart=${this.topStart}, topEnd=${this.topEnd}, bottomEnd=${this.bottomEnd}, bottomStart=${this.bottomStart}, extension=${this.extension})`;
   }
 }
 
@@ -122,20 +157,32 @@ export interface GlassShapeCorners {
 }
 
 /**
+ * Creates a capsule with half the shorter side as its radius.
+ */
+export function createGlassCapsule(
+  extension: number = GLASS_DEFAULT_EXTENSION,
+): GlassShape {
+  return new GlassShape(Infinity, Infinity, Infinity, Infinity, extension);
+}
+
+/** A capsule with `GLASS_DEFAULT_EXTENSION` (`1.1`). */
+export const GlassCapsule: GlassShape = createGlassCapsule(GLASS_DEFAULT_EXTENSION);
+
+/**
  * Creates a `GlassShape` from a uniform radius or individual corner radii.
  */
 export function createGlassShape(
   corners: number | GlassShapeCorners,
-  smoothing: number = 1,
+  extension: number = GLASS_DEFAULT_EXTENSION,
 ): GlassShape {
   if (typeof corners === "number") {
-    return new GlassShape(corners, corners, corners, corners, smoothing);
+    return new GlassShape(corners, corners, corners, corners, extension);
   }
   return new GlassShape(
     corners.topStart,
     corners.topEnd,
     corners.bottomEnd,
     corners.bottomStart,
-    smoothing,
+    extension,
   );
 }

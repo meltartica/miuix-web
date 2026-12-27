@@ -7,6 +7,7 @@ import {
   scaleGlassShadow,
   type GlassMaterialVariant,
 } from "../material/GlassMaterials";
+import { useSquircleClip } from "../squircle/useSquircle";
 import { useMiuixTheme } from "../theme/MiuixTheme";
 import { cn } from "../utils/cn";
 
@@ -40,11 +41,14 @@ export function GlassSurface({
   children,
 }: GlassSurfaceProps) {
   const { resolvedDark, isDynamicColor } = useMiuixTheme();
+  const squircle = useSquircleClip({ cornerRadius });
   if (!enabled) {
     return (
       <div
+        ref={squircle.ref}
         className={cn(cornerRadius > 0 && "overflow-hidden", className)}
         style={{
+          ...squircle.style,
           borderRadius: cornerRadius > 0 ? cornerRadius : undefined,
           backgroundColor: containerColor,
           ...style,
@@ -99,9 +103,11 @@ export function GlassSurface({
 
   return (
     <div
+      ref={squircle.ref}
       data-miuix-glass-blur="true"
       {...dataProps}
       style={{
+        ...squircle.style,
         borderRadius: cornerRadius,
         backgroundColor: mat.backgroundColor,
         backdropFilter: mat.backdropFilter,
