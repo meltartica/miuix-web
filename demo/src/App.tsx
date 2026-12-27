@@ -55,6 +55,7 @@ import {
   GlassTextField,
   GlassTopAppBar,
   IconButton,
+  useGlassSearchBarAlpha,
   useGlassSearchBarTransition,
   MiuixTheme,
   monetColorScheme,
@@ -345,6 +346,7 @@ function DemoContent({
   const [showScaleDialog, setShowScaleDialog] = useState(false);
   const [scaleInput, setScaleInput] = useState("100");
   const [iconSearchOpen, setIconSearchOpen] = useState(false);
+  const [paneEl, setPaneEl] = useState<HTMLDivElement | null>(null);
   const [homeOptionsOpen, setHomeOptionsOpen] = useState(false);
   const [homeMoreOpen, setHomeMoreOpen] = useState(false);
   const [sortIdx, setSortIdx] = useState(0);
@@ -446,9 +448,10 @@ function DemoContent({
 
   const activeHomeSub = subPage === "none" && selectedTab === "home" ? homeSubRoute : null;
   const searchTransition = useGlassSearchBarTransition(Boolean(activeHomeSub?.searchExpanded));
-  const iconSearchTransition = useGlassSearchBarTransition(
-    iconSearchOpen && topAppBarStyle === 1 && selectedTab === "icon",
-  );
+  const homeSearchAlpha = useGlassSearchBarAlpha(Boolean(activeHomeSub?.searchExpanded));
+  const iconSearchActive = iconSearchOpen && topAppBarStyle === 1 && selectedTab === "icon";
+  const iconSearchTransition = useGlassSearchBarTransition(iconSearchActive);
+  const iconSearchAlpha = useGlassSearchBarAlpha(iconSearchActive);
 
   useEffect(() => {
     if (selectedTab !== "icon") setIconSearchOpen(false);
@@ -779,6 +782,7 @@ function DemoContent({
       stroke?: string | null;
       alpha: number;
     } | null,
+    barStyle?: React.CSSProperties,
   ) =>
     showTopAppBar
       ? topAppBarStyle === 1
@@ -796,6 +800,7 @@ function DemoContent({
             material={glassProps?.material}
             stroke={glassProps?.stroke}
             alpha={glassProps?.alpha}
+            style={barStyle}
           />
         )
         : (
@@ -808,6 +813,7 @@ function DemoContent({
             navigationIcon={navigationIcon}
             actions={actions}
             bottomContent={bottomContent}
+            style={barStyle}
           />
         )
       : undefined;
@@ -1299,9 +1305,13 @@ function DemoContent({
           }
           return (
             <div className="relative flex h-dvh">
-              <Scaffold
-                className="demo-rail-pane min-w-0 flex-1"
+              <div
+                ref={setPaneEl}
+                className="demo-rail-pane relative min-w-0 flex-1"
                 style={pageInsets}
+              >
+              <Scaffold
+                className="h-full"
                 scrollMode="container"
                 enableOverScroll={false}
                 enableScrollEndHaptic={false}
@@ -1332,18 +1342,7 @@ function DemoContent({
                             scrollMode="container"
                             enableMouseDrag
                             enableScrollEndHaptic={enableScrollEndHaptic}
-                            style={
-                              searchTransition.active
-                                ? {
-                                    opacity: searchTransition.opacity,
-                                    transform: `scale(${searchTransition.scale})`,
-                                    filter:
-                                      searchTransition.blurPx > 0.3
-                                        ? `blur(${searchTransition.blurPx}px)`
-                                        : undefined,
-                                  }
-                                : undefined
-                            }
+                            style={homeSearchAlpha < 0.999 ? { opacity: homeSearchAlpha } : undefined}
                             topBar={
                               activeHomeSub
                                 ? renderPageTopBar(
@@ -1354,6 +1353,15 @@ function DemoContent({
                                     activeHomeSub.bottomContent,
                                     activeHomeSub.progressiveBlur,
                                     activeHomeSub.topBarGlassProps,
+                                    searchTransition.active
+                                      ? {
+                                          transform: `scale(${searchTransition.scale})`,
+                                          filter:
+                                            searchTransition.blurPx > 0.3
+                                              ? `blur(${searchTransition.blurPx}px)`
+                                              : undefined,
+                                        }
+                                      : undefined,
                                   )
                                 : renderPageTopBar("Home", undefined, homeActions)
                             }
@@ -1370,24 +1378,24 @@ function DemoContent({
                             scrollMode="container"
                             enableMouseDrag
                             enableScrollEndHaptic={enableScrollEndHaptic}
-                            style={
-                              iconSearchTransition.active
-                                ? {
-                                    opacity: iconSearchTransition.opacity,
-                                    transform: `scale(${iconSearchTransition.scale})`,
-                                    filter:
-                                      iconSearchTransition.blurPx > 0.3
-                                        ? `blur(${iconSearchTransition.blurPx}px)`
-                                        : undefined,
-                                  }
-                                : undefined
-                            }
+                            style={iconSearchAlpha < 0.999 ? { opacity: iconSearchAlpha } : undefined}
                             topBar={renderPageTopBar(
                               "Icon",
                               undefined,
                               iconActions,
                               undefined,
                               iconTopBarBottomContent,
+                              undefined,
+                              undefined,
+                              iconSearchTransition.active
+                                ? {
+                                    transform: `scale(${iconSearchTransition.scale})`,
+                                    filter:
+                                      iconSearchTransition.blurPx > 0.3
+                                        ? `blur(${iconSearchTransition.blurPx}px)`
+                                        : undefined,
+                                  }
+                                : undefined,
                             )}
                             showScrollBar={false}
                             contentWindowInsets={{ bottom: pagerBottomInset }}
@@ -1399,6 +1407,8 @@ function DemoContent({
                                   enableBlur={enableBlur}
                                   searchOpen={iconSearchOpen}
                                   onSearchOpenChange={setIconSearchOpen}
+                                  overlayContainer={paneEl}
+                                  searchTopPadding={railTopInset}
                                 />
                               </Suspense>
                             </div>
@@ -1449,6 +1459,7 @@ function DemoContent({
                   );
                 }}
               />
+              </div>
             </div>
           );
         }}

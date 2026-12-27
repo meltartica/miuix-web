@@ -547,6 +547,7 @@ export {
 export {
   GlassSearchOverlay,
   GlassSearchOverlayDefaults,
+  useGlassSearchBarAlpha,
   useGlassSearchBarTransition,
   type GlassSearchOverlayProps,
 } from "./glass/GlassSearchOverlay";

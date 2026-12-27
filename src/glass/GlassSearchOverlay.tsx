@@ -112,8 +112,16 @@ function useTween(
 }
 
 /**
+ * Mirrors `rememberGlassSearchBarAlpha` in `GlassSearchOverlay.kt`:
+ * fades the Scaffold content in sync with the top bar while entering search mode.
+ */
+export function useGlassSearchBarAlpha(expanded: boolean): number {
+  return useTween(expanded ? 0 : 1, 150, 0, 150, 0, searchAlphaExit, searchAlphaEnter);
+}
+
+/**
  * Mirrors `glassSearchBarTransition` + `rememberGlassSearchBarAlpha` in `GlassSearchOverlay.kt`:
- * fades, shrinks to 0.9, and blurs the page/TopAppBar while entering search mode.
+ * fades, shrinks to 0.9, and blurs the TopAppBar while entering search mode.
  */
 export function useGlassSearchBarTransition(expanded: boolean): {
   opacity: number;
@@ -122,7 +130,7 @@ export function useGlassSearchBarTransition(expanded: boolean): {
   active: boolean;
 } {
   const scale = useTween(expanded ? 0.9 : 1, 400, 0, 400, 0, searchModeEasing);
-  const opacity = useTween(expanded ? 0 : 1, 150, 0, 150, 0, searchAlphaEnter, searchAlphaExit);
+  const opacity = useTween(expanded ? 0 : 1, 150, 0, 150, 0, searchAlphaExit, searchAlphaEnter);
   const blurPx = useTween(expanded ? 16 : 0, 150, 0, 120, 0, linear);
   const active = expanded || opacity < 0.999 || scale < 0.999 || blurPx > 0.1;
   return { opacity, scale, blurPx, active };
@@ -142,6 +150,14 @@ export interface GlassSearchOverlayProps {
   shadow?: string | null;
   alpha?: number;
   blurEnabled?: boolean;
+  /** Portal into `document.body` (`fixed inset-0 z-[120]`). Defaults to `false` (in-place or `container`). */
+  portal?: boolean;
+  /** Optional pane container element to portal into (`absolute inset-0 z-30`), scoping the overlay to that pane. */
+  container?: HTMLElement | null;
+  /** Additional top padding in px (e.g. collapsed rail top inset). */
+  searchTopPadding?: number;
+  /** Result scroll distance in px before pills transition from solid fill to frosted glass. */
+  scrollMaterialThreshold?: number;
   children?: ReactNode | ((query: string) => ReactNode);
   className?: string;
   style?: CSSProperties;
@@ -161,6 +177,10 @@ export function GlassSearchOverlay({
   shadow,
   alpha = 1,
   blurEnabled = true,
+  portal = false,
+  container,
+  searchTopPadding = 0,
+  scrollMaterialThreshold,
   children,
   className,
   style,
@@ -186,6 +206,15 @@ export function GlassSearchOverlay({
     0,
     linear,
   );
+  const hasScrollThreshold = typeof scrollMaterialThreshold === "number";
+  const pillMaterialProgress = useTween(
+    !hasScrollThreshold || scrollTop > scrollMaterialThreshold ? 1 : 0,
+    450,
+    0,
+    450,
+    0,
+    linear,
+  );
   const active = isExpanded || progress > 1 / 255;
 
   const inputRef = useRef<HTMLInputElement>(null);
@@ -199,7 +228,8 @@ export function GlassSearchOverlay({
     handleQueryChangeRef.current("");
     if (isExpanded) {
       setScrollTop(0);
-      inputRef.current?.focus();
+      const raf = requestAnimationFrame(() => inputRef.current?.focus());
+      return () => cancelAnimationFrame(raf);
     } else {
       inputRef.current?.blur();
     }
@@ -217,16 +247,21 @@ export function GlassSearchOverlay({
   if (!active) return null;
 
   const resolvedPlaceholder = placeholder ?? label;
+  const effectiveGlassAlpha = hasScrollThreshold ? alpha * pillMaterialProgress : alpha;
   const mat = resolveGlassMaterialStyle(material, {
     resolvedDark,
     isDynamicColor,
-    alpha,
+    alpha: effectiveGlassAlpha,
     defaultPreset: "puredThin",
   });
   const resolvedStroke =
-    stroke === null ? undefined : (stroke ?? resolveGlassEdgeStroke("middle", resolvedDark, alpha));
+    stroke === null
+      ? undefined
+      : (stroke ?? resolveGlassEdgeStroke("middle", resolvedDark, effectiveGlassAlpha));
   const resolvedShadow =
-    shadow === null ? undefined : scaleGlassShadow(shadow ?? GlassShadowsCss.Float, alpha);
+    shadow === null
+      ? undefined
+      : scaleGlassShadow(shadow ?? GlassShadowsCss.Float, effectiveGlassAlpha);
   const combinedShadow = [
     resolvedStroke && resolvedStroke !== "none" ? resolvedStroke : undefined,
     resolvedShadow,
@@ -234,9 +269,12 @@ export function GlassSearchOverlay({
     .filter(Boolean)
     .join(", ");
 
-  const pillStyle: CSSProperties = blurEnabled
+  const useGlassPill = blurEnabled && (!hasScrollThreshold || pillMaterialProgress > 0.001);
+  const pillStyle: CSSProperties = useGlassPill
     ? {
-        backgroundColor: mat.backgroundColor,
+        backgroundColor: hasScrollThreshold
+          ? `color-mix(in srgb, ${mat.backgroundColor} ${Math.round(pillMaterialProgress * 100)}%, var(--miuix-surface-container-high))`
+          : mat.backgroundColor,
         backdropFilter: mat.backdropFilter,
         WebkitBackdropFilter: mat.backdropFilter,
         boxShadow: combinedShadow || "none",
@@ -250,19 +288,22 @@ export function GlassSearchOverlay({
   const clampedCancelAlpha = Math.max(0, Math.min(1, cancelAlpha));
   const closeBlur = 16 * (1 - clampedCancelAlpha);
   const barHeaderHeight =
-    GlassSearchOverlayDefaults.BarHeight + GlassSearchOverlayDefaults.VerticalPadding * 2;
+    searchTopPadding +
+    GlassSearchOverlayDefaults.BarHeight +
+    GlassSearchOverlayDefaults.VerticalPadding * 2;
   const bandHeight = barHeaderHeight + GlassSearchOverlayDefaults.ProgressiveBlurOverhang;
 
   const renderedChildren = typeof children === "function" ? children(query) : children;
 
   const barRow = (
-    <div className={cn("relative mx-auto w-full max-w-4xl", className)} style={style}>
+    <div className={cn("relative w-full", className)} style={style}>
       <div className="relative flex w-full items-center">
         <div
           data-miuix-glass-blur={blurEnabled ? "true" : undefined}
           style={{
             height: GlassSearchOverlayDefaults.BarHeight,
             width: handleDismiss ? `calc(100% - ${endSpace}px)` : "100%",
+            opacity: handleDismiss ? clampedProgress : 1,
             ...pillStyle,
           }}
           className="flex items-center gap-2 rounded-full px-4"
@@ -355,9 +396,11 @@ export function GlassSearchOverlay({
     );
   }
 
+  const isFixedViewport = portal && !container;
+
   // Separate background scrim sibling so opacity < 1 never becomes a Backdrop Root over the glass pills.
   const overlay = (
-    <div className="fixed inset-0 z-[120]">
+    <div className={isFixedViewport ? "fixed inset-0 z-[120]" : "absolute inset-0 z-[39]"}>
       <div
         aria-hidden="true"
         onClick={() => inputRef.current?.blur()}
@@ -378,7 +421,7 @@ export function GlassSearchOverlay({
         }}
         className="absolute inset-0 z-10 overflow-y-auto pb-8"
       >
-        <div className="mx-auto max-w-4xl">{renderedChildren}</div>
+        <div className="w-full">{renderedChildren}</div>
       </div>
       {headerBandProgress > 0.001 ? (
         <div
@@ -419,7 +462,7 @@ export function GlassSearchOverlay({
         style={{
           paddingLeft: GlassSearchOverlayDefaults.HorizontalPadding,
           paddingRight: GlassSearchOverlayDefaults.HorizontalPadding,
-          paddingTop: GlassSearchOverlayDefaults.VerticalPadding,
+          paddingTop: searchTopPadding + GlassSearchOverlayDefaults.VerticalPadding,
           paddingBottom: GlassSearchOverlayDefaults.VerticalPadding,
         }}
         className="pointer-events-auto absolute inset-x-0 top-0 z-30"
@@ -429,5 +472,11 @@ export function GlassSearchOverlay({
     </div>
   );
 
-  return typeof document !== "undefined" ? createPortal(overlay, document.body) : overlay;
+  if (container) {
+    return createPortal(overlay, container);
+  }
+  if (portal && typeof document !== "undefined") {
+    return createPortal(overlay, document.body);
+  }
+  return overlay;
 }

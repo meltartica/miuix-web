@@ -89,6 +89,8 @@ export interface IconPageProps {
   enableBlur: boolean;
   searchOpen: boolean;
   onSearchOpenChange: (open: boolean) => void;
+  overlayContainer?: HTMLElement | null;
+  searchTopPadding?: number;
 }
 
 export function IconPage({
@@ -96,6 +98,8 @@ export function IconPage({
   enableBlur,
   searchOpen,
   onSearchOpenChange,
+  overlayContainer,
+  searchTopPadding = 0,
 }: IconPageProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [symbolWeight, setSymbolWeight] = useState<number>(SymbolWeights.Regular);
@@ -362,14 +366,24 @@ export function IconPage({
           onQueryChange={setSearchQuery}
           onDismissRequest={() => onSearchOpenChange(false)}
           blurEnabled={enableBlur}
+          container={overlayContainer}
+          searchTopPadding={searchTopPadding}
+          scrollMaterialThreshold={8}
           label="Search icons"
         >
           {(q) => renderSearchResults(q)}
         </GlassSearchOverlay>
       ) : searchOpen && typeof document !== "undefined" ? (
         createPortal(
-          <div className="fixed inset-0 z-[120] flex flex-col bg-[var(--miuix-surface)]">
-            <div className="mx-auto flex w-full max-w-4xl items-center px-3 pt-3 pb-1.5">
+          <div
+            style={{ paddingTop: searchTopPadding }}
+            className={
+              overlayContainer
+                ? "absolute inset-0 z-[39] flex flex-col bg-[var(--miuix-surface)]"
+                : "fixed inset-0 z-[120] flex flex-col bg-[var(--miuix-surface)]"
+            }
+          >
+            <div className="flex w-full items-center px-3 pt-3 pb-1.5">
               <div ref={originalInputWrapperRef} className="min-w-0 flex-1">
                 <InputField
                   query={searchQuery}
@@ -391,10 +405,10 @@ export function IconPage({
               </button>
             </div>
             <div className="flex-1 overflow-y-auto pb-8">
-              <div className="mx-auto w-full max-w-4xl">{renderSearchResults(searchQuery)}</div>
+              <div className="w-full">{renderSearchResults(searchQuery)}</div>
             </div>
           </div>,
-          document.body,
+          overlayContainer ?? document.body,
         )
       ) : null}
     </div>

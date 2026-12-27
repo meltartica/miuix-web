@@ -106,6 +106,10 @@ export function GlassPage({
 }) {
   const { resolvedDark, isDynamicColor } = useMiuixTheme();
   const rootRef = useRef<HTMLDivElement>(null);
+  const [paneEl, setPaneEl] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    setPaneEl((rootRef.current?.closest(".demo-rail-pane") as HTMLElement | null) ?? null);
+  }, []);
 
   useLayoutEffect(() => {
     const scroller = rootRef.current?.closest('[data-miuix-scroll-container="true"]') as HTMLElement | null;
@@ -780,6 +784,7 @@ export function GlassPage({
         query={searchQuery}
         onQueryChange={setSearchQuery}
         onDismissRequest={() => setSearchExpanded(false)}
+        container={paneEl}
         placeholder="Search..."
       >
         <div className="p-4">
