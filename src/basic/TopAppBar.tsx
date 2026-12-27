@@ -373,7 +373,7 @@ export function TopAppBar({
               <>
                 <ProgressiveBlur
                   direction="top"
-                  blurRadius={32 * bandProgress}
+                  blurRadius={20 * bandProgress}
                   startFraction={fadeStartPct / 100}
                   curve={0.6}
                   className="size-full"

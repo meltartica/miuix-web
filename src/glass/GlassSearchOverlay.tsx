@@ -19,16 +19,16 @@ export const GlassSearchOverlayDefaults = {
   BarHeight: 44,
   HorizontalPadding: 12,
   VerticalPadding: 4,
-  ProgressiveBlurOverhang: 24,
+  ProgressiveBlurOverhang: 18,
 } as const;
 
-// Incremental Gaussian bands approximating ProgressiveBlur.Top(curve = 0.5f) at 32dp (14.4px sigma).
+// Incremental Gaussian bands tuned for upstream ProgressiveBlurRadius = 20dp smoothstep ramp.
 const SEARCH_HEADER_BLUR_BANDS = [
-  { blur: 1.4, solid: 66, end: 100 },
-  { blur: 2.5, solid: 46, end: 78 },
-  { blur: 4.1, solid: 28, end: 55 },
-  { blur: 6.2, solid: 12, end: 34 },
-  { blur: 10.9, solid: 0, end: 18 },
+  { blur: 0.85, solid: 66, end: 100 },
+  { blur: 1.55, solid: 46, end: 78 },
+  { blur: 2.55, solid: 28, end: 55 },
+  { blur: 3.85, solid: 12, end: 34 },
+  { blur: 6.8, solid: 0, end: 18 },
 ] as const;
 
 // Exact SearchModeEasing from GlassSearchOverlay.kt (omega = 2*PI / 0.75, dampingRatio = 0.98)

@@ -15,13 +15,13 @@ import { GlassMotion } from "./GlassMotion";
 import { GlassTopAppBarButtonContext, GlassTopAppBarDefaults } from "./GlassTopAppBar";
 
 // Ordered bottom-most (widest) to top-most (narrowest) with incremental Gaussian sigmas
-// so combined variance matches upstream ProgressiveBlur.Top(curve = 0.25f) at 32dp (14.4px).
+// tuned for upstream ProgressiveBlurRadius = 20dp smoothstep clear-end ramp.
 const SHEET_HEADER_BLUR_BANDS = [
-  { blur: 1.2, solid: 60, end: 100 },
-  { blur: 2.1, solid: 40, end: 72 },
-  { blur: 3.6, solid: 22, end: 48 },
-  { blur: 5.5, solid: 10, end: 28 },
-  { blur: 11.5, solid: 0, end: 14 },
+  { blur: 0.75, solid: 62, end: 100 },
+  { blur: 1.3, solid: 42, end: 74 },
+  { blur: 2.25, solid: 24, end: 50 },
+  { blur: 3.45, solid: 10, end: 30 },
+  { blur: 7.2, solid: 0, end: 16 },
 ] as const;
 
 const DISMISS_DISTANCE_PX = 150;
@@ -30,8 +30,8 @@ const DISMISS_VELOCITY_PX_PER_SEC = 800;
 export const GlassBottomSheetDefaults = {
   ScrimColor: "rgba(0, 0, 0, 0.2)",
   InsideMargin: { width: 12, height: 0 } as const,
-  ProgressiveBlurRadius: 32,
-  ProgressiveBlurOverhang: 24,
+  ProgressiveBlurRadius: 20,
+  ProgressiveBlurOverhang: 18,
   ButtonSize: 44,
   containerColor: () => "var(--miuix-surface)",
   material: (isDark = true): GlassMaterialVariant =>
