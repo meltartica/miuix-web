@@ -3,6 +3,7 @@ import { Add, ChevronBackward, Desktop, Edit, Image, More, Search, Settings } fr
 import {
   ArrowPreference,
   Card,
+  GlassActionBar,
   GlassDropdownPreference,
   GlassIconButton,
   GlassNavigationBar,
@@ -127,6 +128,7 @@ export function GlassPage({
   const [navigationBarSearchButton, setNavigationBarSearchButton] = useState(
     persistedGlassState.navigationBarSearchButton,
   );
+  const [showActionBar, setShowActionBar] = useState(false);
 
   const [primaryTab, setPrimaryTab] = useState(persistedGlassState.primaryTab);
   const [neutralTab, setNeutralTab] = useState(persistedGlassState.neutralTab);
@@ -453,40 +455,57 @@ export function GlassPage({
   useEffect(() => {
     if (!onBottomBarChange) return;
     const selectedId = GLASS_NAV_ITEMS[navIndex]?.id ?? "home";
+    const actionItems: NavigationItem[] = [
+      { id: "add", label: "Add", icon: <SymbolIcon symbol={Add} size={24} /> },
+      { id: "edit", label: "Edit", icon: <SymbolIcon symbol={Edit} size={24} /> },
+      { id: "more", label: "More", icon: <SymbolIcon symbol={More} size={24} /> },
+    ];
     onBottomBarChange(
-      <GlassNavigationBar
-        items={GLASS_NAV_ITEMS}
-        selectedId={selectedId}
-        material={activeMaterial}
-        stroke={activeStroke}
-        alpha={alpha}
-        onSelect={(id) => {
-          const idx = GLASS_NAV_ITEMS.findIndex((item) => item.id === id);
-          if (idx >= 0) {
-            setNavIndex(idx);
-            setNavigationBarSearchButton(idx === 0 || idx === 2);
+      <>
+        <GlassNavigationBar
+          visible={!showActionBar}
+          items={GLASS_NAV_ITEMS}
+          selectedId={selectedId}
+          material={activeMaterial}
+          stroke={activeStroke}
+          alpha={alpha}
+          onSelect={(id) => {
+            const idx = GLASS_NAV_ITEMS.findIndex((item) => item.id === id);
+            if (idx >= 0) {
+              setNavIndex(idx);
+              setNavigationBarSearchButton(idx === 0 || idx === 2);
+            }
+          }}
+          trailingAction={
+            navigationBarSearchButton ? (
+              <GlassIconButton
+                onClick={() => setSearchExpanded(true)}
+                aria-label="Search"
+                size={GlassNavigationBarDefaults.Height}
+                material={activeMaterial}
+                stroke={activeStroke}
+                surfaceAlpha={alpha}
+              >
+                <SymbolIcon symbol={Search} size={28} />
+              </GlassIconButton>
+            ) : null
           }
-        }}
-        trailingAction={
-          navigationBarSearchButton ? (
-            <GlassIconButton
-              onClick={() => setSearchExpanded(true)}
-              aria-label="Search"
-              size={GlassNavigationBarDefaults.Height}
-              material={activeMaterial}
-              stroke={activeStroke}
-              surfaceAlpha={alpha}
-            >
-              <SymbolIcon symbol={Search} size={28} />
-            </GlassIconButton>
-          ) : null
-        }
-      />,
+        />
+        <GlassActionBar
+          items={actionItems}
+          onAction={() => {}}
+          visible={showActionBar}
+          enterDelayMillis={100}
+          material={activeMaterial}
+          stroke={activeStroke}
+          alpha={alpha}
+        />
+      </>,
     );
     return () => {
       onBottomBarChange(null);
     };
-  }, [navIndex, navigationBarSearchButton, activeMaterial, activeStroke, alpha, onBottomBarChange]);
+  }, [navIndex, navigationBarSearchButton, showActionBar, activeMaterial, activeStroke, alpha, onBottomBarChange]);
 
   return (
     <div ref={rootRef} className="relative min-h-full pb-6">
@@ -622,6 +641,11 @@ export function GlassPage({
           title="NavigationBar Search Button"
           checked={navigationBarSearchButton}
           onCheckedChange={setNavigationBarSearchButton}
+        />
+        <SwitchPreference
+          title="ActionBar"
+          checked={showActionBar}
+          onCheckedChange={setShowActionBar}
         />
         <GlassDropdownPreference
           title="TabRow Placement"

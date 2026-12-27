@@ -498,6 +498,10 @@ export { GlassIconButton, type GlassIconButtonProps } from "./glass/GlassIconBut
 export { GlassMotion } from "./glass/GlassMotion";
 export { glassPressScale } from "./glass/GlassPress";
 export {
+  GlassActionBar,
+  type GlassActionBarProps,
+} from "./glass/GlassActionBar";
+export {
   GlassNavigationBar,
   GlassNavigationBarDefaults,
   type GlassNavigationBarProps,
@@ -607,8 +611,12 @@ export {
   type ResolveGlassMaterialOptions,
 } from "./material/GlassMaterials";
 export {
+  createGlassCapsule,
   createGlassShape,
+  GLASS_DEFAULT_EXTENSION,
+  GlassCapsule,
   GlassShape,
+  sanitizeSquircleExtension,
   type GlassShapeCorners,
 } from "./material/GlassShape";
 export {
