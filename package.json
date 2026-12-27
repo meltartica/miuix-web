@@ -45,7 +45,10 @@
     "typecheck": "tsc --noEmit",
     "demo:dev": "npm --prefix demo run dev",
     "demo:build": "npm --prefix demo run build",
-    "demo:preview": "npm --prefix demo run preview"
+    "demo:preview": "npm --prefix demo run preview",
+    "docs:dev": "npm --prefix docs run dev",
+    "docs:build": "npm --prefix docs run build",
+    "docs:preview": "npm --prefix docs run preview"
   },
   "peerDependencies": {
     "react": ">=18.0.0",
