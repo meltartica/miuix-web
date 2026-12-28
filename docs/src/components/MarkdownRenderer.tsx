@@ -1,5 +1,5 @@
 import React from "react";
-import { Card, GlassCard, SmallTitle, Text } from "miuix-web";
+import { Card, SmallTitle, Text, useMiuixTheme } from "miuix-web";
 import { CodeBlock } from "./CodeBlock";
 import { LiveDemo } from "./LiveDemos";
 
@@ -196,6 +196,10 @@ export function MarkdownRenderer({
   onNavigate,
   onToast,
 }: MarkdownRendererProps) {
+  const { resolvedDark } = useMiuixTheme();
+  const demoBg = resolvedDark
+    ? "linear-gradient(135deg, #2E2118, #2A1E1E)"
+    : "linear-gradient(135deg, #FFEDD5, #FEE2E2)";
   const lines = markdown.split(/\r?\n/);
   const blocks: React.ReactNode[] = [];
   const headingCounts = new Map<string, number>();
@@ -216,16 +220,15 @@ export function MarkdownRenderer({
     if (demoMatch) {
       const demoId = demoMatch[1];
       blocks.push(
-        <div key={k++} className="my-4">
-          {isGlassPage ? (
-            <GlassCard cornerRadius={22} className="p-5">
-              <LiveDemo id={demoId} onToast={onToast} />
-            </GlassCard>
-          ) : (
-            <Card className="p-5">
-              <LiveDemo id={demoId} onToast={onToast} />
-            </Card>
-          )}
+        <div
+          key={k++}
+          style={{ background: demoBg }}
+          data-demo-glass={isGlassPage ? "true" : undefined}
+          className="my-4 flex min-h-[160px] w-full items-center justify-center overflow-hidden rounded-[14px] border border-black/15 p-5 sm:p-6 dark:border-white/20"
+        >
+          <div className="w-full max-w-[600px]">
+            <LiveDemo id={demoId} onToast={onToast} />
+          </div>
         </div>,
       );
       i++;

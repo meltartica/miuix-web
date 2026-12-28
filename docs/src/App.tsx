@@ -17,6 +17,8 @@ import {
   SwitchPreference,
   SymbolIcon,
   useFolmeSpring,
+  useGlassSearchBarAlpha,
+  useGlassSearchBarTransition,
   useMiuixTheme,
   useSnackbarHostState,
   useSquircleClip,
@@ -288,8 +290,16 @@ function GlassDocSidebar({
   );
 }
 
-/** Right-side "On this page" quick-jump sidebar shown on wide screens when space permits. */
-function OnThisPageSidebar({ headings }: { headings: TocHeading[] }) {
+/** Right-side "On this page" quick-jump sidebar styled as a floating glass panel matching the left sidebar. */
+function OnThisPageSidebar({
+  headings,
+  blurEnabled,
+}: {
+  headings: TocHeading[];
+  blurEnabled: boolean;
+}) {
+  const { style, indicatorBg } = useGlassSurfaceStyle(blurEnabled);
+  const squircle = useSquircleClip({ cornerRadius: 28 });
   const [activeId, setActiveId] = useState<string>(headings[0]?.id ?? "");
   const tocScrollRef = useRef<HTMLDivElement>(null);
 
@@ -317,51 +327,59 @@ function OnThisPageSidebar({ headings }: { headings: TocHeading[] }) {
   }, [headings]);
 
   return (
-    <div className="relative h-full overflow-hidden">
+    <div
+      ref={squircle.ref}
+      data-miuix-glass-blur={blurEnabled ? "true" : undefined}
+      style={{
+        ...squircle.style,
+        borderRadius: 28,
+        ...style,
+      }}
+      className="relative h-full overflow-hidden"
+    >
       <div
         ref={tocScrollRef}
-        className="h-full overflow-y-auto pr-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="h-full overflow-y-auto px-3 py-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
-        <div className="border-l border-black/[0.08] pb-8 dark:border-white/[0.1]">
-          <div className="mb-2 pl-4 text-[13px] font-bold text-[var(--miuix-on-surface)]">
-            On this page
-          </div>
-          <nav aria-label="On this page" className="space-y-0.5">
-            {headings.map((h) => {
-              const isActive = activeId === h.id;
-              const indent = h.level === 2 ? "pl-4" : h.level === 3 ? "pl-7" : "pl-10";
-              return (
-                <button
-                  key={h.id}
-                  type="button"
-                  onClick={() => {
-                    const el = document.getElementById(h.id);
-                    if (el) {
-                      el.scrollIntoView({ behavior: "smooth", block: "start" });
-                      setActiveId(h.id);
-                    }
-                  }}
-                  title={h.text}
-                  className={`relative flex w-full cursor-pointer items-center py-1.5 pr-2 text-left text-[13px] leading-[1.35] transition-colors focus:outline-none ${indent} ${
-                    isActive
-                      ? "font-medium text-[var(--miuix-primary)]"
-                      : "text-[var(--miuix-on-surface-variant-summary)] hover:text-[var(--miuix-on-surface)]"
-                  }`}
-                >
-                  {isActive ? (
-                    <span
-                      aria-hidden="true"
-                      className="absolute inset-y-1 -left-[1px] w-[2px] rounded-full bg-[var(--miuix-primary)]"
-                    />
-                  ) : null}
-                  <span className="truncate">{h.text}</span>
-                </button>
-              );
-            })}
-          </nav>
+        <div className="px-3.5 pt-1 pb-1.5 text-[12px] font-semibold tracking-wide text-[var(--miuix-on-surface-variant-actions)]">
+          On this page
         </div>
+        <nav aria-label="On this page" className="space-y-0.5">
+          {headings.map((h) => {
+            const isActive = activeId === h.id;
+            const indent = h.level === 2 ? "pl-3.5" : h.level === 3 ? "pl-6" : "pl-9";
+            return (
+              <button
+                key={h.id}
+                type="button"
+                onClick={() => {
+                  const el = document.getElementById(h.id);
+                  if (el) {
+                    el.scrollIntoView({ behavior: "smooth", block: "start" });
+                    setActiveId(h.id);
+                  }
+                }}
+                title={h.text}
+                style={{
+                  height: 36,
+                  backgroundColor: isActive ? indicatorBg : "transparent",
+                  color: isActive
+                    ? "var(--miuix-on-background)"
+                    : "var(--miuix-on-surface-variant-summary)",
+                }}
+                className={`flex w-full cursor-pointer items-center rounded-full pr-3 text-left text-[13px] leading-[1.35] transition-colors focus:outline-none ${indent} ${
+                  isActive
+                    ? "font-medium"
+                    : "font-normal hover:bg-black/[0.04] hover:text-[var(--miuix-on-background)] dark:hover:bg-white/[0.06]"
+                }`}
+              >
+                <span className="truncate">{h.text}</span>
+              </button>
+            );
+          })}
+        </nav>
       </div>
-      <VerticalScrollBar scrollRef={tocScrollRef} topInset={8} bottomInset={8} />
+      <VerticalScrollBar scrollRef={tocScrollRef} topInset={16} bottomInset={16} />
     </div>
   );
 }
@@ -426,12 +444,28 @@ function DocsShell({
   }, [allDocList, searchQuery]);
 
   const followSystem = mode === "system" || mode === "MonetSystem";
+  const docsSearchAlpha = useGlassSearchBarAlpha(searchOpen);
+  const docsSearchTransition = useGlassSearchBarTransition(searchOpen);
 
   return (
     <SquircleProvider enabled={squircleEnabled}>
       <div className="min-h-dvh bg-[var(--miuix-surface)] text-[var(--miuix-on-surface)]">
-        {/* Top bar with Image 1 floating glass pill navbar (no sidebar toggle button) */}
-        <header className="pointer-events-none sticky top-0 z-40 px-4 py-3">
+        {/* Top bar with Image 1 floating glass pill navbar (fixed so it never shifts at scroll end) */}
+        <header
+          style={
+            docsSearchTransition.active || docsSearchAlpha < 0.999
+              ? {
+                  opacity: docsSearchAlpha,
+                  transform: `scale(${docsSearchTransition.scale})`,
+                  filter:
+                    docsSearchTransition.blurPx > 0.3
+                      ? `blur(${docsSearchTransition.blurPx}px)`
+                      : undefined,
+                }
+              : undefined
+          }
+          className="pointer-events-none fixed inset-x-0 top-0 z-40 px-4 py-3"
+        >
           <div className="flex w-full items-center justify-between gap-3 px-2 sm:px-4">
             <div className="pointer-events-auto flex shrink-0 items-center gap-2">
               {!isHome ? (
@@ -488,20 +522,36 @@ function DocsShell({
           </div>
         </header>
 
-        {/* Image 2 separate floating glass sidebar + content */}
-        <div className="flex w-full gap-6 px-4 pt-2 pb-12 sm:px-6 lg:px-8">
-          {!isHome ? (
-            <aside className="sticky top-[76px] hidden h-[calc(100dvh-88px)] w-[250px] shrink-0 md:block xl:w-[272px]">
-              <GlassDocSidebar
-                groups={sidebarGroups}
-                activeRoute={routeKey}
-                blurEnabled={blurEnabled}
-                onNavigate={navigate}
-                className="h-full"
-              />
-            </aside>
-          ) : null}
-          <main className="min-w-0 flex-1">
+        {/* Fixed floating glass sidebars + full-width scrolling content */}
+        {!isHome ? (
+          <aside className="fixed top-[76px] bottom-3 left-4 z-30 hidden w-[250px] sm:left-6 md:block lg:left-8 xl:w-[272px]">
+            <GlassDocSidebar
+              groups={sidebarGroups}
+              activeRoute={routeKey}
+              blurEnabled={blurEnabled}
+              onNavigate={navigate}
+              className="h-full"
+            />
+          </aside>
+        ) : null}
+        {!isHome && tocHeadings.length > 0 ? (
+          <aside className="fixed top-[76px] right-4 bottom-3 z-30 hidden w-48 sm:right-6 lg:right-8 lg:block xl:w-56 2xl:w-64">
+            <OnThisPageSidebar headings={tocHeadings} blurEnabled={blurEnabled} />
+          </aside>
+        ) : null}
+        <div
+          style={docsSearchAlpha < 0.999 ? { opacity: docsSearchAlpha } : undefined}
+          className="w-full px-4 pt-[76px] pb-12 sm:px-6 lg:px-8"
+        >
+          <main
+            className={`min-w-0 ${
+              !isHome ? "md:ml-[274px] xl:ml-[296px]" : ""
+            } ${
+              !isHome && tocHeadings.length > 0
+                ? "lg:mr-[216px] xl:mr-[248px] 2xl:mr-[280px]"
+                : ""
+            }`}
+          >
             {isHome ? (
               <HomePage onNavigate={navigate} />
             ) : activeDoc ? (
@@ -512,11 +562,6 @@ function DocsShell({
               />
             ) : null}
           </main>
-          {!isHome && tocHeadings.length > 0 ? (
-            <aside className="sticky top-[76px] hidden h-[calc(100dvh-88px)] w-48 shrink-0 lg:block xl:w-56 2xl:w-64">
-              <OnThisPageSidebar headings={tocHeadings} />
-            </aside>
-          ) : null}
         </div>
 
         {/* Search Overlay across all 90 pages */}
@@ -527,18 +572,20 @@ function DocsShell({
           onQueryChange={setSearchQuery}
           onDismissRequest={() => setSearchOpen(false)}
           blurEnabled={blurEnabled}
+          searchTopPadding={8}
+          scrollMaterialThreshold={8}
           label="Search docs"
         >
           {(q) => (
-            <div className="py-1">
+            <div className="flex flex-col gap-2 px-3 py-1">
               {q.trim().length === 0
                 ? SEARCH_SUGGESTIONS.map((s) => (
-                    <Card key={s} className="mx-3 my-1">
+                    <Card key={s}>
                       <BasicComponent title={s} onClick={() => setSearchQuery(s)} />
                     </Card>
                   ))
                 : filteredDocs.map((d) => (
-                    <Card key={d.route} className="mx-3 my-1">
+                    <Card key={d.route}>
                       <BasicComponent
                         title={d.title}
                         summary={d.summary}

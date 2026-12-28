@@ -300,6 +300,21 @@ import { Scaffold } from "miuix-web";
   // Strip VitePress target="_blank" attributes
   body = body.replace(/\{target="_blank"\}/g, "");
 
+  // Ensure component pages missing upstream iframes still get an interactive miuix-web preview
+  const FALLBACK_DEMOS = {
+    "components/basic/pulltorefresh": "pullToRefresh",
+    "components/extended/sliderpreference": "sliderPreference",
+    "components/extended/rangesliderpreference": "rangeSliderPreference",
+  };
+  if (FALLBACK_DEMOS[route] && !body.includes("::: demo ")) {
+    const marker = `\n::: demo ${FALLBACK_DEMOS[route]} :::\n\n`;
+    if (body.includes("## Import")) {
+      body = body.replace("## Import", `${marker}## Import`);
+    } else {
+      body = `${body}\n${marker}`;
+    }
+  }
+
   // Extract H1 title if not in frontmatter
   const h1Match = body.match(/^#\s+(.+)$/m);
   const title = fmTitle || (h1Match ? h1Match[1].trim() : path.basename(route));

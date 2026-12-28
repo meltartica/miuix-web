@@ -25,13 +25,37 @@ export function DocPage({
   const prev = idx > 0 ? flatItems[idx - 1] : undefined;
   const next = idx >= 0 && idx < flatItems.length - 1 ? flatItems[idx + 1] : undefined;
 
-  const breadcrumbs = [{ text: "Miuix", onClick: () => onNavigate("#/") }];
+  const breadcrumbs: Array<{ text: string; onClick?: () => void }> = [
+    { text: "Miuix", onClick: () => onNavigate("#/") },
+  ];
   if (isGuide) {
     breadcrumbs.push({ text: "Guide", onClick: () => onNavigate("#/guide/getting-started") });
+    breadcrumbs.push({ text: doc.title });
+  } else if (doc.route === "components") {
+    breadcrumbs.push({ text: "Components" });
   } else {
     breadcrumbs.push({ text: "Components", onClick: () => onNavigate("#/components") });
+    const category = doc.route.startsWith("components/basic")
+      ? { label: "Basic Components", route: "components/basic" }
+      : doc.route.startsWith("components/extended")
+        ? { label: "Extended Components", route: "components/extended" }
+        : doc.route.startsWith("components/glass")
+          ? { label: "Glass Components", route: "components/glass" }
+          : null;
+    if (category) {
+      if (doc.route === category.route) {
+        breadcrumbs.push({ text: category.label });
+      } else {
+        breadcrumbs.push({
+          text: category.label,
+          onClick: () => onNavigate(`#/${category.route}`),
+        });
+        breadcrumbs.push({ text: doc.title });
+      }
+    } else {
+      breadcrumbs.push({ text: doc.title });
+    }
   }
-  breadcrumbs.push({ text: doc.title, onClick: () => {} });
 
   const prevDoc = prev ? ALL_DOCS[prev.route] : undefined;
   const nextDoc = next ? ALL_DOCS[next.route] : undefined;

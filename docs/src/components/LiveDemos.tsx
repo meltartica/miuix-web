@@ -13,6 +13,7 @@ import {
   ColorPalette,
   ColorPicker,
   FloatingActionButton,
+  FloatingNavigationBar,
   FloatingToolbar,
   GlassActionBar,
   GlassBottomSheet,
@@ -30,12 +31,17 @@ import {
   GlassSegmentedTabRow,
   GlassTabRow,
   GlassTextField,
+  GlassTopAppBar,
   HorizontalDivider,
   IconButton,
   InfiniteProgressIndicator,
   InputField,
   LinearProgressIndicator,
   ListPopup,
+  NavDisplay,
+  NavigationBar,
+  NavigationRail,
+  NavTransitions,
   NumberPicker,
   OverlayBottomSheet,
   OverlayDialog,
@@ -43,6 +49,7 @@ import {
   OverlayDropdownPreference,
   OverlayIconDropdownMenu,
   OverlaySpinnerPreference,
+  PullToRefresh,
   RadioButton,
   RadioButtonPreference,
   RangeSlider,
@@ -61,6 +68,8 @@ import {
   TextButton,
   TextField,
   TooltipBox,
+  TopAppBar,
+  useNavController,
 } from "miuix-web";
 import {
   Add,
@@ -82,10 +91,15 @@ export function LiveDemo({
   onToast: (msg: string) => void;
 }) {
   const [sw, setSw] = useState(true);
+  const [sw2, setSw2] = useState(false);
   const [chk, setChk] = useState(true);
+  const [chk2, setChk2] = useState(false);
   const [radio, setRadio] = useState(0);
-  const [slider, setSlider] = useState(60);
-  const [range, setRange] = useState<[number, number]>([25, 75]);
+  const [btnCount1, setBtnCount1] = useState(0);
+  const [btnCount2, setBtnCount2] = useState(0);
+  const [slider, setSlider] = useState(50);
+  const [range, setRange] = useState<[number, number]>([20, 80]);
+  const [previewsEnabled, setPreviewsEnabled] = useState(true);
   const [text, setText] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [searchExpanded, setSearchExpanded] = useState(false);
@@ -100,19 +114,248 @@ export function LiveDemo({
   const [actionBarVisible, setActionBarVisible] = useState(true);
   const [weight, setWeight] = useState<number>(SymbolWeights.Regular);
   const [navId, setNavId] = useState("home");
+  const [navId2, setNavId2] = useState("home");
+  const [railExpanded, setRailExpanded] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [refreshCount, setRefreshCount] = useState(0);
+  const nav = useNavController<"list" | "detail">("list");
+
+  const sampleNavItems = [
+    { id: "home", label: "Home", icon: <SymbolIcon symbol={HomeScreen} size={22} /> },
+    { id: "profile", label: "Profile", icon: <SymbolIcon symbol={Favorites} size={22} />, badge: <Badge>8</Badge> },
+    { id: "settings", label: "Settings", icon: <SymbolIcon symbol={Settings} size={22} />, badge: <Badge /> },
+  ];
+
+  const triggerDemoRefresh = () => {
+    setRefreshing(true);
+    window.setTimeout(() => {
+      setRefreshing(false);
+      setRefreshCount((c) => c + 1);
+      onToast("Refreshed!");
+    }, 900);
+  };
 
   const key = id.toLowerCase();
 
   switch (key) {
+    case "scaffold":
+      return (
+        <div className="relative flex h-[300px] flex-col overflow-hidden rounded-2xl border border-black/[0.08] bg-[var(--miuix-surface)] dark:border-white/[0.1]">
+          <TopAppBar expandable={false} title="SmallTopAppBar" />
+          <div className="flex flex-1 items-center justify-center">
+            <Text
+              text={`Current: ${navId === "home" ? "Home" : navId === "profile" ? "Profile" : "Settings"}`}
+              variant="title1"
+            />
+          </div>
+          <div className="absolute right-4 bottom-20">
+            <FloatingActionButton aria-label="Add" onClick={() => onToast("FAB clicked")}>
+              <SymbolIcon symbol={Add} size={22} color="var(--miuix-on-primary)" />
+            </FloatingActionButton>
+          </div>
+          <NavigationBar
+            placement="inline"
+            items={sampleNavItems}
+            selectedId={navId}
+            onSelect={setNavId}
+          />
+        </div>
+      );
+
+    case "topappbar":
+      return (
+        <div className="h-[240px] overflow-y-auto rounded-2xl border border-black/[0.08] bg-[var(--miuix-surface)] dark:border-white/[0.1]">
+          <TopAppBar title="TopAppBar" subtitle="Scroll to collapse" />
+          <div className="space-y-2 p-3">
+            {[1, 2, 3, 4, 5, 6].map((n) => (
+              <Card key={n} className="p-3.5">
+                <Text text={`List item ${n}`} variant="body2" />
+              </Card>
+            ))}
+          </div>
+        </div>
+      );
+
+    case "glasstopappbar":
+      return (
+        <div className="h-[240px] overflow-y-auto rounded-2xl bg-gradient-to-br from-[#3482FF]/25 via-[#6B5CE7]/20 to-[#FF6B9D]/20">
+          <GlassTopAppBar title="GlassTopAppBar" progressiveBlur />
+          <div className="space-y-2 p-3">
+            {[1, 2, 3, 4, 5, 6].map((n) => (
+              <GlassCard key={n} cornerRadius={18} className="p-3.5">
+                <Text text={`Glass item ${n}`} variant="body2" />
+              </GlassCard>
+            ))}
+          </div>
+        </div>
+      );
+
+    case "navigationbar":
+      return (
+        <div className="grid gap-3 md:grid-cols-2">
+          <div className="flex h-[200px] flex-col overflow-hidden rounded-2xl border border-black/[0.08] bg-[var(--miuix-surface)] dark:border-white/[0.1]">
+            <div className="flex flex-1 items-center justify-center">
+              <Text text={`Current: ${navId}`} variant="subtitle" />
+            </div>
+            <NavigationBar
+              placement="inline"
+              items={sampleNavItems}
+              selectedId={navId}
+              onSelect={setNavId}
+            />
+          </div>
+          <div className="relative flex h-[200px] flex-col overflow-hidden rounded-2xl border border-black/[0.08] bg-[var(--miuix-surface)] dark:border-white/[0.1]">
+            <div className="flex flex-1 items-center justify-center">
+              <Text text={`Floating: ${navId2}`} variant="subtitle" />
+            </div>
+            <div className="px-3 pb-3">
+              <FloatingNavigationBar
+                placement="inline"
+                items={sampleNavItems}
+                selectedId={navId2}
+                onSelect={setNavId2}
+              />
+            </div>
+          </div>
+        </div>
+      );
+
+    case "navigationrail":
+      return (
+        <div className="flex h-[280px] overflow-hidden rounded-2xl border border-black/[0.08] bg-[var(--miuix-surface)] dark:border-white/[0.1]">
+          <NavigationRail
+            items={sampleNavItems}
+            selectedId={navId}
+            onSelect={setNavId}
+            expanded={railExpanded}
+            onExpandedChange={setRailExpanded}
+            className="h-full border-r border-black/[0.06] dark:border-white/[0.08]"
+          />
+          <div className="flex flex-1 flex-col items-center justify-center gap-2 p-4">
+            <Text text={`Current: ${navId}`} variant="title1" />
+            <Button onClick={() => setRailExpanded((e) => !e)}>
+              {railExpanded ? "Collapse Rail" : "Expand Rail"}
+            </Button>
+          </div>
+        </div>
+      );
+
+    case "glassnavigationrail":
+      return (
+        <div className="relative flex h-[280px] gap-4 overflow-hidden rounded-2xl bg-gradient-to-br from-[#2E6BE6] via-[#5E60CE] to-[#6930C3] p-4">
+          <div
+            data-miuix-glass-blur="true"
+            style={{ width: railExpanded ? 210 : 68 }}
+            className="flex h-full shrink-0 flex-col gap-1 rounded-[24px] bg-white/15 p-2 backdrop-blur-xl transition-[width] duration-300"
+          >
+            {sampleNavItems.map((item) => {
+              const active = navId === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setNavId(item.id)}
+                  className={`flex h-10 cursor-pointer items-center gap-3 rounded-full px-3 text-[13px] font-medium text-white transition-colors ${
+                    active ? "bg-white/25" : "hover:bg-white/10"
+                  }`}
+                >
+                  <span className="shrink-0">{item.icon}</span>
+                  {railExpanded ? <span className="truncate">{item.label}</span> : null}
+                </button>
+              );
+            })}
+          </div>
+          <div className="flex flex-1 flex-col items-center justify-center gap-3 text-white">
+            <Text text={`Selected: ${navId}`} variant="subtitle" color="#fff" />
+            <Button onClick={() => setRailExpanded((e) => !e)}>
+              {railExpanded ? "Collapse" : "Expand"}
+            </Button>
+          </div>
+        </div>
+      );
+
+    case "navexpand":
+      return (
+        <div className="relative h-[260px] overflow-hidden rounded-2xl border border-black/[0.08] bg-[var(--miuix-surface)] dark:border-white/[0.1]">
+          <NavDisplay
+            controller={nav}
+            transition={NavTransitions.Expansion}
+            fullScreen={false}
+            entryProvider={(route) =>
+              route === "list" ? (
+                <div className="space-y-3 p-4">
+                  <Text text="Tap a card to expand" variant="footnote1" color="var(--miuix-on-surface-variant-summary)" />
+                  <Card>
+                    <BasicComponent
+                      title="Expand Detail Scene"
+                      summary="NavTransitions.Expansion demo"
+                      onClick={() => nav.push("detail")}
+                    />
+                  </Card>
+                </div>
+              ) : (
+                <div className="space-y-3 p-4">
+                  <Text text="Expanded Detail" variant="title1" />
+                  <Text
+                    text="Uses continuous-float NavDisplay with Expansion transition."
+                    variant="body2"
+                    color="var(--miuix-on-surface-variant-summary)"
+                    className="block"
+                  />
+                  <Button variant="primary" onClick={() => nav.pop()}>
+                    Back
+                  </Button>
+                </div>
+              )
+            }
+          />
+        </div>
+      );
+
+    case "pulltorefresh":
+      return (
+        <div className="h-[240px] overflow-y-auto rounded-2xl border border-black/[0.08] bg-[var(--miuix-surface)] dark:border-white/[0.1]">
+          <PullToRefresh isRefreshing={refreshing} onRefresh={triggerDemoRefresh}>
+            <div className="space-y-3 p-4">
+              <div className="flex items-center justify-between">
+                <Text
+                  text={refreshing ? "Refreshing..." : `Refreshed ${refreshCount} time(s)`}
+                  variant="body2"
+                />
+                <Button onClick={triggerDemoRefresh} disabled={refreshing}>
+                  Refresh
+                </Button>
+              </div>
+              <Card className="p-3.5">
+                <Text text="Pull down on touch or click Refresh above." variant="footnote1" color="var(--miuix-on-surface-variant-summary)" />
+              </Card>
+            </div>
+          </PullToRefresh>
+        </div>
+      );
     case "button":
       return (
-        <div className="flex flex-wrap items-center gap-3">
-          <Button onClick={() => onToast("Default button")}>Button</Button>
-          <Button variant="primary" onClick={() => onToast("Primary button")}>
-            Primary Button
-          </Button>
-          <Button disabled>Disabled</Button>
-          <TextButton onClick={() => onToast("TextButton")}>TextButton</TextButton>
+        <div className="flex flex-col items-center gap-4">
+          <div className="flex flex-wrap items-center justify-center gap-4">
+            <Button
+              onClick={() => setBtnCount1((c) => c + 1)}
+              className="inline-flex items-center gap-2"
+            >
+              <SymbolIcon symbol={Favorites} size={22} />
+              <span>{btnCount1 > 0 ? `Button: ${btnCount1}` : "Button"}</span>
+            </Button>
+            <TextButton
+              text={btnCount2 > 0 ? `TextButton: ${btnCount2}` : "TextButton"}
+              variant="primary"
+              onClick={() => setBtnCount2((c) => c + 1)}
+            />
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-4">
+            <Button variant="primary" disabled>
+              Disabled Button
+            </Button>
+            <TextButton text="Disabled TextButton" disabled />
+          </div>
         </div>
       );
 
@@ -201,16 +444,18 @@ export function LiveDemo({
 
     case "switch":
       return (
-        <div className="flex items-center gap-6">
+        <div className="flex items-center justify-center gap-8">
+          <Switch checked={sw2} onCheckedChange={setSw2} />
           <Switch checked={sw} onCheckedChange={setSw} />
-          <Switch checked={!sw} onCheckedChange={() => setSw(!sw)} />
+          <Switch checked={false} onCheckedChange={() => {}} enabled={false} />
           <Switch checked={true} onCheckedChange={() => {}} enabled={false} />
         </div>
       );
 
     case "checkbox":
       return (
-        <div className="flex items-center gap-6">
+        <div className="flex items-center justify-center gap-8">
+          <Checkbox checked={chk2} onCheckedChange={setChk2} />
           <Checkbox checked={chk} onCheckedChange={setChk} />
           <Checkbox checked={false} indeterminate onCheckedChange={() => setChk(!chk)} />
           <Checkbox checked={true} onCheckedChange={() => {}} enabled={false} />
@@ -219,24 +464,19 @@ export function LiveDemo({
 
     case "radiobutton":
       return (
-        <div className="flex items-center gap-6">
-          {[0, 1, 2].map((i) => (
-            <RadioButton key={i} selected={radio === i} onClick={() => setRadio(i)} />
-          ))}
+        <div className="flex items-center justify-center gap-8">
+          <RadioButton selected={radio === 0} onClick={() => setRadio(0)} />
+          <RadioButton selected={radio === 1} onClick={() => setRadio(1)} />
+          <RadioButton selected={false} enabled={false} onClick={() => {}} />
+          <RadioButton selected={true} enabled={false} onClick={() => {}} />
         </div>
       );
 
     case "slider":
       return (
-        <div className="space-y-4">
-          <Slider
-            value={slider}
-            onValueChange={setSlider}
-            min={0}
-            max={100}
-            showKeyPoints
-            keyPoints={[0, 25, 50, 75, 100]}
-          />
+        <div className="w-full space-y-4">
+          <Slider value={slider} onValueChange={setSlider} min={0} max={100} />
+          <Slider value={70} onValueChange={() => {}} min={0} max={100} enabled={false} />
           <RangeSlider value={range} onValueChange={setRange} min={0} max={100} />
         </div>
       );
@@ -612,8 +852,8 @@ export function LiveDemo({
 
     case "glasscard":
       return (
-        <div className="rounded-3xl bg-gradient-to-br from-[#3482FF] via-[#4F7CFE] to-[#7C4DFF] p-6">
-          <GlassCard cornerRadius={24} className="p-4">
+        <div className="flex flex-col items-center gap-4">
+          <GlassCard cornerRadius={24} className="w-full p-4">
             <Text text="GlassCard" variant="subtitle" fontWeight={600} />
             <Text
               text="Continuous squircle clipping with frosted material and edge lighting."
@@ -622,6 +862,32 @@ export function LiveDemo({
               className="mt-1 block"
             />
           </GlassCard>
+          <Button variant="primary" onClick={() => setSheetOpen(true)}>
+            Show GlassCards in a sheet
+          </Button>
+          <GlassBottomSheet
+            show={sheetOpen}
+            title="Wallpaper"
+            progressiveBlur
+            onDismissRequest={() => setSheetOpen(false)}
+          >
+            <div className="space-y-3 p-4 pb-6">
+              <GlassCard cornerRadius={20} className="w-full p-4">
+                <Text text="Choose from gallery" variant="main" />
+              </GlassCard>
+              <GlassCard cornerRadius={20} className="w-full">
+                <ArrowPreference
+                  title="Recent wallpapers"
+                  onClick={() => onToast("Recent wallpapers")}
+                />
+                <SwitchPreference
+                  title="Show previews"
+                  checked={previewsEnabled}
+                  onCheckedChange={setPreviewsEnabled}
+                />
+              </GlassCard>
+            </div>
+          </GlassBottomSheet>
         </div>
       );
 
@@ -671,11 +937,8 @@ export function LiveDemo({
       return (
         <div className="rounded-3xl bg-gradient-to-br from-[#2E6BE6] via-[#5E60CE] to-[#6930C3] p-5">
           <GlassNavigationBar
-            items={[
-              { id: "home", label: "Home", icon: <SymbolIcon symbol={HomeScreen} size={22} /> },
-              { id: "photos", label: "Photos", icon: <SymbolIcon symbol={Photos} size={22} /> },
-              { id: "settings", label: "Settings", icon: <SymbolIcon symbol={Settings} size={22} /> },
-            ]}
+            placement="inline"
+            items={sampleNavItems}
             selectedId={navId}
             onSelect={setNavId}
           />
@@ -795,7 +1058,7 @@ export function LiveDemo({
           </Button>
           <GlassPopup open={popupOpen} onDismissRequest={() => setPopupOpen(false)}>
             <GlassPopupItem
-              label="Edit"
+              text="Edit"
               onClick={() => {
                 setPopupOpen(false);
                 onToast("Edit");
@@ -803,7 +1066,7 @@ export function LiveDemo({
             />
             <GlassPopupDivider />
             <GlassPopupItem
-              label="Delete"
+              text="Delete"
               onClick={() => {
                 setPopupOpen(false);
                 onToast("Delete");
