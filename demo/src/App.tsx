@@ -967,6 +967,11 @@ function DemoContent({
   const railTopInset = glassRail && !expanded && !showTopAppBar
     ? GlassNavigationRailDefaults.MinTopInset + GlassNavigationRailDefaults.CollapsedTop + GlassNavigationRailDefaults.CollapsedHeight + 4
     : 0;
+  const searchTopInset = glassRail
+    ? !expanded
+      ? GlassNavigationRailDefaults.MinTopInset + GlassNavigationRailDefaults.CollapsedTop + GlassNavigationRailDefaults.CollapsedHeight + 4
+      : GlassNavigationRailDefaults.MinTopInset
+    : 8;
   const pageInsets = {
     marginInlineStart: wide && showNavigationBar && !glassRail ? (expanded ? 240 : 80) : glassRail && expanded ? GlassNavigationRailDefaults.Margin + GlassNavigationRailDefaults.ExpandedWidth : 0,
     paddingTop: railTopInset,
@@ -1408,7 +1413,7 @@ function DemoContent({
                                   searchOpen={iconSearchOpen}
                                   onSearchOpenChange={setIconSearchOpen}
                                   overlayContainer={paneEl}
-                                  searchTopPadding={railTopInset}
+                                  searchTopPadding={searchTopInset}
                                 />
                               </Suspense>
                             </div>

@@ -168,6 +168,8 @@ export interface NavigationBarProps {
   defaultWindowInsetsPadding?: boolean;
   color?: string;
   showLabel?: boolean;
+  /** `"bottom"` fixes the bar to the viewport bottom; `"inline"` flows inside its container (e.g. docs previews). */
+  placement?: "bottom" | "inline";
   className?: string;
   style?: React.CSSProperties;
   children?: React.ReactNode;
@@ -182,6 +184,7 @@ export function NavigationBar({
   defaultWindowInsetsPadding = true,
   color = "var(--miuix-surface)",
   showLabel = true,
+  placement = "bottom",
   className,
   style,
   children,
@@ -194,7 +197,12 @@ export function NavigationBar({
         aria-label="Navigation"
         data-window-insets={defaultWindowInsetsPadding ? "true" : "false"}
         style={{ backgroundColor: color, ...style }}
-        className={cn("fixed inset-x-0 bottom-0 z-30", className)}
+        className={cn(
+          placement === "inline"
+            ? "relative w-full"
+            : "fixed inset-x-0 bottom-0 z-30",
+          className,
+        )}
       >
         {showDivider ? (
           <div className="h-px w-full bg-[var(--miuix-divider-line)]/65" />
@@ -323,6 +331,7 @@ export function FloatingNavigationBar({
   showDivider = false,
   defaultWindowInsetsPadding = true,
   color = "var(--miuix-surface-container)",
+  placement = "bottom",
   className,
   style,
   children,
@@ -344,10 +353,14 @@ export function FloatingNavigationBar({
         style={{
           paddingLeft: align === "start" ? horizontalOutSidePadding : 0,
           paddingRight: align === "end" ? horizontalOutSidePadding : 0,
-          bottom: defaultWindowInsetsPadding ? 14 : 0,
+          ...(placement === "inline"
+            ? undefined
+            : { bottom: defaultWindowInsetsPadding ? 14 : 0 }),
         }}
         className={cn(
-          "pointer-events-none fixed inset-x-0 z-30 flex",
+          placement === "inline"
+            ? "pointer-events-none relative flex w-full"
+            : "pointer-events-none fixed inset-x-0 z-30 flex",
           justifyClass,
         )}
       >

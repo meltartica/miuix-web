@@ -213,10 +213,10 @@ export function IconPage({
   const renderSearchResults = (queryText: string) => {
     const isBlank = queryText.trim().length === 0;
     return (
-      <div className="py-1">
+      <div className="flex flex-col gap-2 px-3 py-1">
         {glassTopBar && isBlank
           ? SEARCH_SUGGESTIONS.map((suggestion) => (
-              <Card key={suggestion} className="mx-3 my-1">
+              <Card key={suggestion}>
                 <BasicComponent
                   title={suggestion}
                   onClick={() => setSearchQuery(suggestion)}
@@ -226,7 +226,7 @@ export function IconPage({
           : null}
         {!isBlank
           ? filteredSymbols.map((sym) => (
-              <Card key={sym.name} className="mx-3 my-1">
+              <Card key={sym.name}>
                 <BasicComponent
                   title={sym.name}
                   startAction={

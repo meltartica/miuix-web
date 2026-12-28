@@ -418,6 +418,7 @@ export function GlassSearchOverlay({
         style={{
           opacity: clampedProgress,
           paddingTop: barHeaderHeight,
+          transition: "padding-top 300ms cubic-bezier(0.4, 0, 0.2, 1)",
         }}
         className="absolute inset-0 z-10 overflow-y-auto pb-8"
       >
@@ -426,7 +427,10 @@ export function GlassSearchOverlay({
       {headerBandProgress > 0.001 ? (
         <div
           aria-hidden="true"
-          style={{ height: bandHeight }}
+          style={{
+            height: bandHeight,
+            transition: "height 300ms cubic-bezier(0.4, 0, 0.2, 1)",
+          }}
           className="pointer-events-none absolute inset-x-0 top-0 z-20"
         >
           {blurEnabled
@@ -464,6 +468,7 @@ export function GlassSearchOverlay({
           paddingRight: GlassSearchOverlayDefaults.HorizontalPadding,
           paddingTop: searchTopPadding + GlassSearchOverlayDefaults.VerticalPadding,
           paddingBottom: GlassSearchOverlayDefaults.VerticalPadding,
+          transition: "padding-top 300ms cubic-bezier(0.4, 0, 0.2, 1)",
         }}
         className="pointer-events-auto absolute inset-x-0 top-0 z-30"
       >
